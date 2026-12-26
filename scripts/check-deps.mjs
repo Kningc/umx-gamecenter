@@ -31,7 +31,8 @@ function allowed(layer) {
   if (game) {
     const [, id, part] = game
     if (part === 'board') return ['engine', 'client/ui', `game:${id}:rules`, `game:${id}:meta`, 'npm:react']
-    return ['engine', ...(part === 'meta' ? [] : [`game:${id}:meta`])]
+    // 规则可以拆成几个文件，互相引用，但不能引用牌桌
+    return ['engine', `game:${id}:*`]
   }
   return {
     engine: [],
@@ -74,7 +75,8 @@ for (const file of files) {
     const target = specifier.startsWith('.')
       ? layerOf(relative(src, join(src, dirname(file), specifier)).replaceAll('\\', '/'))
       : `npm:${specifier}`
-    if (target !== layer && !rules.includes(target))
+    const sameGame = /^(game:[^:]+:)(?!board$)/.exec(target)?.[1]
+    if (target !== layer && !rules.includes(target) && !rules.includes(`${sameGame}*`))
       problems.push(`${file}：${layer} 不能引用 ${target}（${specifier}）`)
   }
   // 只导入类型，规则代码才不会打包给浏览器；要共用的常量放 meta.ts
@@ -91,12 +93,15 @@ for (const file of files) {
     problems.push(`${file}：规则里不能用时钟、随机源或网络，请用 ctx`)
 }
 
-// 每个游戏都要有规则、测试和牌桌，并跑通用测试套件
+// 每个游戏都要有规则和测试，并跑通用测试套件。
+// 还没登记到目录里的游戏玩家看不到，可以先合并规则，牌桌之后再补。
+const catalog = readFileSync(join(src, 'games/catalog.ts'), 'utf8')
 for (const id of gameIds) {
   const dir = join(src, 'games', id)
   if (!/^[a-z][a-z0-9-]*$/.test(id)) problems.push(`games/${id}：目录名只能用小写字母、数字和连字符`)
-  for (const name of ['meta.ts', 'rules.ts', 'rules.test.ts', 'board/board.tsx'])
-    if (!existsSync(join(dir, name))) problems.push(`games/${id}：缺少 ${name}`)
+  const required = ['meta.ts', 'rules.ts', 'rules.test.ts']
+  if (catalog.includes(`'./${id}/meta.ts'`)) required.push('board/board.tsx')
+  for (const name of required) if (!existsSync(join(dir, name))) problems.push(`games/${id}：缺少 ${name}`)
   const test = join(dir, 'rules.test.ts')
   if (existsSync(test) && !readFileSync(test, 'utf8').includes('testGameContract('))
     problems.push(`games/${id}/rules.test.ts：没有调用 testGameContract`)
