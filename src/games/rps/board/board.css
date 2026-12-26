@@ -1,0 +1,10 @@
+.rps { display: grid; gap: 12px; text-align: center; }
+.rps-player { padding: 16px; border-radius: var(--radius); background: var(--felt); color: var(--on-felt); }
+.rps-player.is-winner { outline: 3px solid var(--accent); }
+.rps-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rps-hand { font-size: 64px; line-height: 1.3; }
+.rps-score { font-variant-numeric: tabular-nums; }
+.rps-middle { color: var(--muted); font-variant-numeric: tabular-nums; }
+.rps-hands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rps-hands button { display: grid; justify-items: center; padding: 10px 4px; }
+.rps-icon { font-size: 32px; line-height: 1.3; }
