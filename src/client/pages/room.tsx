@@ -114,7 +114,11 @@ function Room({ connection }: { connection: RoomConnection }) {
         <button className="quiet" onClick={() => confirm('离开房间？对局中离开会判负。') && send({ t: 'room.leave' })}>离开</button>
       </header>
 
-      {state.status !== 'open' && <p className="notice" role="status">连接断开，正在重连…</p>}
+      {state.status !== 'open' ? (
+        <p className="notice" role="status">连接断开，正在重连…</p>
+      ) : (
+        state.slow && <p className="notice" role="status">网络有点慢，正在确认你的操作…</p>
+      )}
       {shownError && <p className="notice" role="alert">{shownError}</p>}
       {room.notice === 'match_voided' && <p className="notice">游戏更新了，上一局已作废，重新开一局吧。</p>}
 
