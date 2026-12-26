@@ -15,7 +15,9 @@ export function LobbyPage() {
   const [me, setMe] = useState<Me | null>(null)
   const [rooms, setRooms] = useState<RoomSummary[] | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(() => LOGIN_ERROR[new URLSearchParams(location.search).get('login') ?? ''] ?? null)
+  const [error, setError] = useState<string | null>(
+    () => LOGIN_ERROR[new URLSearchParams(location.search).get('login') ?? ''] ?? null,
+  )
 
   const run = useCallback(async (work: () => Promise<void>) => {
     setBusy(true)
@@ -64,20 +66,30 @@ export function LobbyPage() {
       <header className="row">
         <h1>游戏中心</h1>
         {me?.signedIn && (
-          <button className="quiet" disabled={busy} onClick={logout}>
+          <button type="button" className="quiet" disabled={busy} onClick={logout}>
             退出 {me.name}
           </button>
         )}
       </header>
 
-      {error && <p className="notice" role="alert">{error}</p>}
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
 
       {me && !me.signedIn && (
         <section className="card">
           <p>有朋友发来的链接？直接打开就能玩，不用登录。</p>
           <p className="muted">想自己开房间，需要登录，并由管理员加入名单。</p>
-          <a className="button primary" href="/api/auth/github">用 GitHub 登录</a>
-          {import.meta.env.DEV && <a className="button" href="/api/auth/dev?id=1">本地假登录</a>}
+          <a className="button primary" href="/api/auth/github">
+            用 GitHub 登录
+          </a>
+          {import.meta.env.DEV && (
+            <a className="button" href="/api/auth/dev?id=1">
+              本地假登录
+            </a>
+          )}
         </section>
       )}
       {me?.signedIn && !me.canHost && (
@@ -88,11 +100,15 @@ export function LobbyPage() {
       )}
       {me?.canHost && (
         <>
-          <button className="primary big" disabled={busy} onClick={create}>开个房间</button>
+          <button type="button" className="primary big" disabled={busy} onClick={create}>
+            开个房间
+          </button>
           <section>
             <div className="row">
               <h2>房间</h2>
-              <button className="quiet" disabled={busy} onClick={() => void refresh()}>刷新</button>
+              <button type="button" className="quiet" disabled={busy} onClick={() => void refresh()}>
+                刷新
+              </button>
             </div>
             {rooms?.length === 0 && <p className="muted">现在没有房间，开一个叫朋友来吧。</p>}
             <ul className="list">
@@ -105,8 +121,18 @@ export function LobbyPage() {
                       {r.mine && !r.listed && ' · 仅链接可进'}
                     </div>
                   </div>
-                  {r.mine && <button disabled={busy} onClick={() => confirm('关闭后所有人都会离开，确定吗？') && void close(r.roomId)}>关闭</button>}
-                  <button className="primary" onClick={() => navigate(`/r/${r.roomId}`)}>进入</button>
+                  {r.mine && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => confirm('关闭后所有人都会离开，确定吗？') && void close(r.roomId)}
+                    >
+                      关闭
+                    </button>
+                  )}
+                  <button type="button" className="primary" onClick={() => navigate(`/r/${r.roomId}`)}>
+                    进入
+                  </button>
                 </li>
               ))}
             </ul>

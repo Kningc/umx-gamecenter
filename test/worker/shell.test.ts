@@ -36,7 +36,10 @@ describe('进房', () => {
     const a = await TestClient.join(stub, 'gh:1', '甲')
     const b = await TestClient.join(stub, 'guest:b', '乙')
     expect(b.room.hostId).toBe(a.room.you.memberId)
-    expect(b.room.members.map((m) => [m.nickname, m.seat])).toEqual([['甲', 0], ['乙', 1]])
+    expect(b.room.members.map((m) => [m.nickname, m.seat])).toEqual([
+      ['甲', 0],
+      ['乙', 1],
+    ])
   })
 
   it('不泄露 playerId', async () => {
@@ -71,7 +74,9 @@ describe('进房', () => {
     const c = await TestClient.open(stub, 'guest:c')
     expect(await c.untilClosed()).toMatchObject({ code: CLOSE.gone, reason: 'room_gone' })
     await runInDurableObject(stub, async (_i, state) => {
-      expect(state.storage.sql.exec("SELECT name FROM sqlite_master WHERE name NOT LIKE '\\_cf%' ESCAPE '\\'").toArray()).toEqual([])
+      expect(
+        state.storage.sql.exec("SELECT name FROM sqlite_master WHERE name NOT LIKE '\\_cf%' ESCAPE '\\'").toArray(),
+      ).toEqual([])
       expect(await state.storage.getAlarm()).toBeNull()
     })
   })
@@ -153,7 +158,11 @@ describe('座位与换游戏', () => {
     await b.ok({ t: 'room.ready', ready: true })
     await a.ok({ t: 'room.configure', gameId: 'small', options: { size: 2, junk: 1 } })
     expect(a.room).toMatchObject({ gameId: 'small', options: { size: 2 } })
-    expect(a.room.members.map((m) => [m.seat, m.ready])).toEqual([[0, false], [1, false], [null, false]])
+    expect(a.room.members.map((m) => [m.seat, m.ready])).toEqual([
+      [0, false],
+      [1, false],
+      [null, false],
+    ])
     expect(await c.send({ t: 'room.sit' })).toBe('no_seat')
     expect(await a.send({ t: 'room.configure', gameId: 'constructor' })).toBe('no_game')
   })
@@ -184,7 +193,9 @@ describe('对局', () => {
     const c = await TestClient.join(stub, 'guest:c')
     expect(c.room.you.matchSeat).toBeNull()
     await a.act({ do: 'x' })
-    await vi.waitFor(() => expect([a, b, c].map((p) => (p.game.view as { viewer: unknown }).viewer)).toEqual([0, 1, 'spectator']))
+    await vi.waitFor(() =>
+      expect([a, b, c].map((p) => (p.game.view as { viewer: unknown }).viewer)).toEqual([0, 1, 'spectator']),
+    )
     expect(await c.act({ do: 'x' })).toBe('not_playing')
   })
 
@@ -215,7 +226,10 @@ describe('对局', () => {
 
   it('恢复失败时作废这一局，成员和连接都保留', async () => {
     const { stub, a, b } = await playing()
-    await runInDurableObject(stub, (_i, state) => void state.storage.sql.exec(`UPDATE match SET data = '{"broken":true}'`))
+    await runInDurableObject(
+      stub,
+      (_i, state) => void state.storage.sql.exec(`UPDATE match SET data = '{"broken":true}'`),
+    )
     await evictDurableObject(stub)
     expect(await a.act({ do: 'x' })).toBe('match_gone')
     await b.untilRoom((r) => r.phase === 'waiting' && r.notice === 'match_voided' && r.members.length === 2)
@@ -232,7 +246,11 @@ describe('对局', () => {
     await a.act({ do: 'x' })
     expect(a.game.rev).toBe(12)
 
-    await runInDurableObject(stub, (_i, state) => void state.storage.sql.exec(`UPDATE match SET data = json_set(data, '$.count', 100, '$.wakeAt', 1)`))
+    await runInDurableObject(
+      stub,
+      (_i, state) =>
+        void state.storage.sql.exec(`UPDATE match SET data = json_set(data, '$.count', 100, '$.wakeAt', 1)`),
+    )
     await evictDurableObject(stub)
     await runInDurableObject(stub, (_i, state) => state.storage.setAlarm(Date.now() + 60_000))
     await runDurableObjectAlarm(stub)
@@ -288,7 +306,11 @@ describe('保护', () => {
     expect(await stub.exists()).toBe(true)
     a.ws.close()
     await vi.waitFor(async () =>
-      runInDurableObject(stub, (_i, s) => expect(JSON.parse(s.storage.sql.exec<{ data: string }>('SELECT data FROM room').one().data).emptyAt).not.toBeNull()),
+      runInDurableObject(stub, (_i, s) =>
+        expect(
+          JSON.parse(s.storage.sql.exec<{ data: string }>('SELECT data FROM room').one().data).emptyAt,
+        ).not.toBeNull(),
+      ),
     )
     later(EMPTY_ROOM_TTL * 2 + 2)
     await runDurableObjectAlarm(stub)

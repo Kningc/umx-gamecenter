@@ -12,7 +12,15 @@ export interface RoomUpdate {
   listed: boolean
 }
 
-type Row = { room_id: string; owner_id: string; owner_name: string; game_id: string; phase: string; players: number; listed: number }
+type Row = {
+  room_id: string
+  owner_id: string
+  owner_name: string
+  game_id: string
+  phase: string
+  players: number
+  listed: number
+}
 
 /** 房间登记处：建房把关和大厅列表。准确信息以房间自己为准。 */
 export class LobbyDO extends DurableObject<Env> {
@@ -28,7 +36,11 @@ export class LobbyDO extends DurableObject<Env> {
   }
 
   /** 先登记再建房；返回 ok 才能继续。 */
-  async reserve(roomId: string, owner: { id: string; name: string }, gameId: string): Promise<'ok' | 'too_many_rooms' | 'daily_limit'> {
+  async reserve(
+    roomId: string,
+    owner: { id: string; name: string },
+    gameId: string,
+  ): Promise<'ok' | 'too_many_rooms' | 'daily_limit'> {
     if (this.ownedBy(owner.id).length >= MAX_ROOMS_PER_OWNER) {
       // 名额可能被已经消失的房间占着，核实一次
       await Promise.all(
@@ -40,7 +52,8 @@ export class LobbyDO extends DurableObject<Env> {
     }
     const { sql } = this.ctx.storage
     const day = new Date().toISOString().slice(0, 10)
-    const today = sql.exec<{ created: number }>('SELECT created FROM daily WHERE day = ?', day).toArray()[0]?.created ?? 0
+    const today =
+      sql.exec<{ created: number }>('SELECT created FROM daily WHERE day = ?', day).toArray()[0]?.created ?? 0
     if (today >= MAX_ROOMS_PER_DAY) return 'daily_limit'
     sql.exec('INSERT OR REPLACE INTO daily VALUES (1, ?, ?)', day, today + 1)
     sql.exec("INSERT INTO room VALUES (?, ?, ?, ?, 'waiting', 0, 0)", roomId, owner.id, owner.name, gameId)

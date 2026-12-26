@@ -22,7 +22,11 @@ async function call(path: string, init: Init = {}): Promise<Response> {
   const request = new Request(ORIGIN + path, { method: init.method ?? 'GET', headers, redirect: 'manual' })
   return handleApi(request, { ...env, ...init.env } as Env, 'rps')
 }
-const cookieOf = (r: Response) => r.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ')
+const cookieOf = (r: Response) =>
+  r.headers
+    .getSetCookie()
+    .map((c) => c.split(';')[0])
+    .join('; ')
 async function login(id: number): Promise<string> {
   return (await sessionCookie(new Request(ORIGIN), env, { playerId: `gh:${id}`, name: `用户${id}` })).split(';')[0]!
 }
@@ -31,7 +35,10 @@ async function createRoom(cookie: string): Promise<string> {
   expect(r.status).toBe(201)
   return ((await r.json()) as { roomId: string }).roomId
 }
-const awake = async () => [(await listDurableObjectIds(env.LOBBY_IDS)).length, (await listDurableObjectIds(env.ROOM_IDS)).length]
+const awake = async () => [
+  (await listDurableObjectIds(env.LOBBY_IDS)).length,
+  (await listDurableObjectIds(env.ROOM_IDS)).length,
+]
 
 afterEach(async () => {
   vi.restoreAllMocks()
@@ -44,7 +51,8 @@ describe('签名', () => {
     expect(await unseal(SECRET, 'session', token)).toEqual({ a: 1 })
     expect(await unseal(SECRET, 'oauth', token)).toBeNull()
     expect(await unseal('x'.repeat(40), 'session', token)).toBeNull()
-    for (const bad of [undefined, '', '.', 'a.b', `x${token}`, `${token}.x`, token.slice(0, -3)]) expect(await unseal(SECRET, 'session', bad)).toBeNull()
+    for (const bad of [undefined, '', '.', 'a.b', `x${token}`, `${token}.x`, token.slice(0, -3)])
+      expect(await unseal(SECRET, 'session', bad)).toBeNull()
     expect(await unseal(SECRET, 'session', await seal(SECRET, 'session', {}, -1))).toBeNull()
     await expect(seal('short', 'session', {}, 1)).rejects.toThrow('32')
   })
@@ -54,7 +62,8 @@ describe('签名', () => {
     expect(id).toHaveLength(24)
     expect(await isRoomId(SECRET, id)).toBe(true)
     const flipped = (id[0] === 'A' ? 'B' : 'A') + id.slice(1)
-    for (const bad of [flipped, id.slice(0, 23), `${id}A`, 'A'.repeat(24), '中'.repeat(24)]) expect(await isRoomId(SECRET, bad)).toBe(false)
+    for (const bad of [flipped, id.slice(0, 23), `${id}A`, 'A'.repeat(24), '中'.repeat(24)])
+      expect(await isRoomId(SECRET, bad)).toBe(false)
   })
 })
 
@@ -110,7 +119,8 @@ describe('建房上限', () => {
   it('全站每天有上限', async () => {
     const lobby = exports.LobbyDO.getByName('main')
     const results = []
-    for (let i = 0; i <= MAX_ROOMS_PER_DAY; i++) results.push(await lobby.reserve(`r${i}`, { id: `gh:${i + 1000}`, name: '' }, 'rps'))
+    for (let i = 0; i <= MAX_ROOMS_PER_DAY; i++)
+      results.push(await lobby.reserve(`r${i}`, { id: `gh:${i + 1000}`, name: '' }, 'rps'))
     expect(results.at(-2)).toBe('ok')
     expect(results.at(-1)).toBe('daily_limit')
   })
@@ -121,7 +131,9 @@ describe('凭链接进房', () => {
     const host = await login(1)
     const roomId = await createRoom(host)
     const joined = await call(`/api/rooms/${roomId}/join`, { method: 'POST' })
-    expect(joined.headers.get('Set-Cookie')).toMatch(/^__Host-session=.+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=\d+; Secure$/)
+    expect(joined.headers.get('Set-Cookie')).toMatch(
+      /^__Host-session=.+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=\d+; Secure$/,
+    )
     const open = async (cookie: string) => {
       const response = await call(`/api/rooms/${roomId}/ws`, { cookie, upgrade: true })
       return TestClient.join({ fetch: async () => response }, '', '名字')
@@ -131,8 +143,11 @@ describe('凭链接进房', () => {
     expect(b.room.members).toHaveLength(2)
     expect(a.room.hostId).toBe(a.room.you.memberId)
 
-    const list = async (id: number) => ((await (await call('/api/rooms', { cookie: await login(id) })).json()) as { rooms: RoomSummary[] }).rooms
-    await vi.waitFor(async () => expect(await list(1)).toMatchObject([{ roomId, mine: true, players: 2, listed: false }]))
+    const list = async (id: number) =>
+      ((await (await call('/api/rooms', { cookie: await login(id) })).json()) as { rooms: RoomSummary[] }).rooms
+    await vi.waitFor(async () =>
+      expect(await list(1)).toMatchObject([{ roomId, mine: true, players: 2, listed: false }]),
+    )
     expect(await list(2)).toEqual([])
     await a.ok({ t: 'room.configure', listed: true })
     await vi.waitFor(async () => expect(await list(2)).toMatchObject([{ roomId, mine: false, ownerName: '用户1' }]))
@@ -198,25 +213,46 @@ describe('GitHub 登录', () => {
     expect(url.origin + url.pathname).toBe('https://github.com/login/oauth/authorize')
     expect(url.searchParams.get('scope')).toBeNull()
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
-      String(input).includes('access_token') ? Response.json({ access_token: 'gho_secret' }) : Response.json({ id: 1, login: 'host', name: null }),
-    )
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input) =>
+        String(input).includes('access_token')
+          ? Response.json({ access_token: 'gho_secret' })
+          : Response.json({ id: 1, login: 'host', name: null }),
+      )
     const done = await call(`/api/auth/github/callback?code=c&state=${url.searchParams.get('state')}`, { cookie })
     expect(done.headers.get('Location')).toBe('/')
     const sent = JSON.parse(fetchMock.mock.calls[0]![1]!.body as string) as { code_verifier: string }
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sent.code_verifier))
-    expect(btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')).toBe(url.searchParams.get('code_challenge'))
-    expect(await (await call('/api/me', { cookie: cookieOf(done) })).json()).toEqual({ signedIn: true, name: 'host', canHost: true })
+    expect(
+      btoa(String.fromCharCode(...new Uint8Array(digest)))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=/g, ''),
+    ).toBe(url.searchParams.get('code_challenge'))
+    expect(await (await call('/api/me', { cookie: cookieOf(done) })).json()).toEqual({
+      signedIn: true,
+      name: 'host',
+      canHost: true,
+    })
     expect(atob(cookieOf(done).split('session=')[1]!.split('.')[0]!)).not.toContain('gho_')
   })
 
   it('state 不符、没有 Cookie 或 GitHub 出错都登录失败', async () => {
     const { url, cookie } = await begin()
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ error: 'bad_verification_code' }))
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => Response.json({ error: 'bad_verification_code' }))
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const state = url.searchParams.get('state')
-    for (const [query, c] of [[`code=c&state=wrong`, cookie], [`code=c&state=${state}`, undefined], [`state=${state}`, cookie]] as const)
-      expect((await call(`/api/auth/github/callback?${query}`, { cookie: c })).headers.get('Location')).toBe('/?login=failed')
+    for (const [query, c] of [
+      [`code=c&state=wrong`, cookie],
+      [`code=c&state=${state}`, undefined],
+      [`state=${state}`, cookie],
+    ] as const)
+      expect((await call(`/api/auth/github/callback?${query}`, { cookie: c })).headers.get('Location')).toBe(
+        '/?login=failed',
+      )
     expect(fetchMock).not.toHaveBeenCalled()
     const failed = await call(`/api/auth/github/callback?code=c&state=${state}`, { cookie })
     expect(failed.headers.get('Location')).toBe('/?login=failed')

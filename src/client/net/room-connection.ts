@@ -1,7 +1,7 @@
 import {
   CLOSE,
-  PROTOCOL_VERSION,
   type GameCommand,
+  PROTOCOL_VERSION,
   type RoomCommand,
   type RoomView,
   type ServerMessage,
@@ -41,7 +41,15 @@ const FATAL: number[] = [CLOSE.forbidden, CLOSE.gone, CLOSE.outdated]
 
 /** 一个房间的连接：自动重连、校准时钟、重发没确认的对局操作。 */
 export class RoomConnection {
-  private state: ConnectionState = { status: 'connecting', room: null, game: null, pending: false, slow: false, fatal: null, error: null }
+  private state: ConnectionState = {
+    status: 'connecting',
+    room: null,
+    game: null,
+    pending: false,
+    slow: false,
+    fatal: null,
+    error: null,
+  }
   private readonly listeners = new Set<() => void>()
   private readonly url: string
   private readonly nickname: string
@@ -145,7 +153,8 @@ export class RoomConnection {
   }
 
   private clearTimers(): void {
-    for (const timer of [this.retryTimer, this.pingTimer, this.connectTimer, this.ackTimer, this.slowTimer]) clearTimeout(timer)
+    for (const timer of [this.retryTimer, this.pingTimer, this.connectTimer, this.ackTimer, this.slowTimer])
+      clearTimeout(timer)
   }
 
   private receive(msg: ServerMessage): void {
@@ -206,6 +215,6 @@ export class RoomConnection {
 
   private set(patch: Partial<ConnectionState>): void {
     this.state = { ...this.state, ...patch }
-    this.listeners.forEach((listener) => listener())
+    for (const listener of this.listeners) listener()
   }
 }

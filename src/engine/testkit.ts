@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { createRng, type RngState } from './rng.ts'
 import type { AnyGameRules, Rng } from './turn.ts'
-import type { Seat } from './types.ts'
+import type { Seat, Viewer } from './types.ts'
 
 export interface ContractOptions {
+  /**
+   * 防偷看：返回若干个“只有 viewer 不该知道的信息不同”的状态，例如对手换一手牌、牌堆换个顺序。
+   * 测试会确认 viewer 看到的画面和原来完全一样。当前没有隐藏信息时返回空数组。
+   */
+  // biome-ignore lint/suspicious/noExplicitAny: 状态类型由各游戏决定
+  hiddenVariants: (state: any, viewer: Viewer) => unknown[]
   /** 随机选一个操作；返回 null 表示这个座位暂时不动。默认用规则自带的 bot。 */
   pick?: (view: unknown, seat: Seat, rng: Rng) => unknown
   /** 每一步之后的额外检查，例如牌的总数不变 */
@@ -26,9 +32,11 @@ function deepFreeze<T>(value: T): T {
 }
 
 /** 每个回合制游戏都要通过的通用测试。 */
-export function testGameContract(rules: AnyGameRules, opts: ContractOptions = {}): void {
+export function testGameContract(rules: AnyGameRules, opts: ContractOptions): void {
   const { games = 60, maxSteps = 50_000 } = opts
   const pick = opts.pick ?? ((view, _seat, rng) => rules.bot?.(view, rng) ?? null)
+
+  let variants = 0
 
   /** 传入 script 就重放，否则随机玩一局并记录 */
   const play = (seatCount: number, seed: number, script?: Input[]) => {
@@ -39,9 +47,20 @@ export function testGameContract(rules: AnyGameRules, opts: ContractOptions = {}
     const ctx = () => ({ now, rng })
     const options = rules.parseOptions({})
 
+    const checkHidden = (state: unknown) => {
+      const viewers: Viewer[] = ['spectator', ...Array.from({ length: seatCount }, (_, seat) => seat)]
+      for (const viewer of viewers) {
+        for (const variant of opts.hiddenVariants(state, viewer)) {
+          variants++
+          expect(rules.view(variant, viewer), `view 向 ${viewer} 泄露了隐藏信息`).toEqual(rules.view(state, viewer))
+        }
+      }
+    }
+
     const check = (state: unknown) => {
       expect(JSON.parse(JSON.stringify(state)), '状态必须能存成 JSON').toEqual(state)
       opts.invariant?.(state, seatCount)
+      checkHidden(state)
       return deepFreeze(state)
     }
 
@@ -69,7 +88,7 @@ export function testGameContract(rules: AnyGameRules, opts: ContractOptions = {}
     }
 
     if (script) {
-      script.forEach((input) => expect(apply(input)).toBe(true))
+      for (const input of script) expect(apply(input)).toBe(true)
       return { state, log }
     }
 
@@ -104,6 +123,10 @@ export function testGameContract(rules: AnyGameRules, opts: ContractOptions = {}
         const first = play(seatCount, seed)
         expect(play(seatCount, seed, first.log).state).toEqual(first.state)
       }
+    })
+
+    it('防偷看检查真的比较过隐藏信息', () => {
+      expect(variants, 'hiddenVariants 从头到尾没有返回过任何状态').toBeGreaterThan(0)
     })
 
     it('选项和操作不信任输入', () => {

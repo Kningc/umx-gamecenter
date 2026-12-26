@@ -1,5 +1,5 @@
 import * as z from 'zod/mini'
-import { MAX_NICKNAME, type ClientMessage } from './messages.ts'
+import { type ClientMessage, MAX_NICKNAME } from './messages.ts'
 
 const id = z.string().check(z.minLength(1), z.maxLength(40))
 
@@ -37,6 +37,9 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 
 /** 去掉控制字符和首尾空白，按字符（不是 UTF-16 单元）截断。 */
 export function cleanNickname(raw: string): string {
-  const text = raw.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim()
+  const text = raw
+    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
   return [...text].slice(0, MAX_NICKNAME).join('').trim() || '玩家'
 }

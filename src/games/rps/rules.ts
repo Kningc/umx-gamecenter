@@ -19,8 +19,7 @@ export interface RpsState {
 }
 export type RpsAction = { type: 'pick'; pick: Pick }
 export type RpsEvent =
-  | { type: 'picked'; seat: Seat }
-  | { type: 'revealed'; round: number; picks: (Pick | null)[]; winner: Seat | null }
+  { type: 'picked'; seat: Seat } | { type: 'revealed'; round: number; picks: (Pick | null)[]; winner: Seat | null }
 export interface RpsView {
   target: number
   round: number

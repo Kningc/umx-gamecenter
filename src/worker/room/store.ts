@@ -61,7 +61,9 @@ export class RoomStore {
 
   /** 房间存在时顺便把表结构升到最新 */
   exists(): boolean {
-    const found = this.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'").toArray()
+    const found = this.sql
+      .exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'")
+      .toArray()
     if (found.length === 0) return false
     this.migrate()
     return true
@@ -93,11 +95,26 @@ export class RoomStore {
     return this.sql
       .exec<MemberRow>('SELECT * FROM member ORDER BY id')
       .toArray()
-      .map((r) => ({ id: r.id, playerId: r.player_id, nickname: r.nickname, seat: r.seat, ready: !!r.ready, kicked: !!r.kicked }))
+      .map((r) => ({
+        id: r.id,
+        playerId: r.player_id,
+        nickname: r.nickname,
+        seat: r.seat,
+        ready: !!r.ready,
+        kicked: !!r.kicked,
+      }))
   }
 
   saveMember(m: Member): void {
-    this.sql.exec('INSERT OR REPLACE INTO member VALUES (?, ?, ?, ?, ?, ?)', m.id, m.playerId, m.nickname, m.seat, m.ready ? 1 : 0, m.kicked ? 1 : 0)
+    this.sql.exec(
+      'INSERT OR REPLACE INTO member VALUES (?, ?, ?, ?, ?, ?)',
+      m.id,
+      m.playerId,
+      m.nickname,
+      m.seat,
+      m.ready ? 1 : 0,
+      m.kicked ? 1 : 0,
+    )
   }
 
   deleteMember(id: number): void {

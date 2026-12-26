@@ -2,17 +2,17 @@ import { DurableObject, exports } from 'cloudflare:workers'
 import type { GameMeta, Seat, Viewer } from '../../engine/types.ts'
 import {
   CLOSE,
-  MAX_MESSAGE_BYTES,
-  PROTOCOL_VERSION,
   type ClientMessage,
   type GameCommand,
+  MAX_MESSAGE_BYTES,
+  PROTOCOL_VERSION,
   type RoomCommand,
   type RoomView,
   type ServerMessage,
 } from '../../protocol/messages.ts'
 import { cleanNickname, parseClientMessage } from '../../protocol/parse.ts'
 import type { MatchHost, MatchRunner, Reply, RunnerKind } from '../runners/types.ts'
-import { RoomStore, type MatchRecord, type Member, type RoomRecord } from './store.ts'
+import { type MatchRecord, type Member, type RoomRecord, RoomStore } from './store.ts'
 
 export interface RoomSetup {
   games: Readonly<Record<string, GameMeta>>
@@ -152,7 +152,7 @@ export abstract class RoomShell extends DurableObject<Env> {
       reply = fail('internal_error')
     }
     this.sendTo(ws, reply.ok ? { t: 'ack', id: msg.id } : { t: 'error', id: msg.id, code: reply.code })
-    this.closing.splice(0).forEach((close) => close())
+    for (const close of this.closing.splice(0)) close()
   }
 
   override webSocketClose(ws: WebSocket): void {
@@ -412,7 +412,7 @@ export abstract class RoomShell extends DurableObject<Env> {
     }
     const sockets = [...this.connections()].filter(([, id]) => id === member.id).map(([ws]) => ws)
     for (const ws of sockets) ws.serializeAttachment({ playerId: member.playerId, memberId: null } satisfies Attachment)
-    this.closing.push(() => sockets.forEach((ws) => ws.close(CLOSE.forbidden, kicked ? 'kicked' : 'left')))
+    this.closing.push(() => sockets.forEach((ws) => void ws.close(CLOSE.forbidden, kicked ? 'kicked' : 'left')))
     if (this.room!.hostId === member.id) this.reassignHost()
     this.refreshPresence()
   }
@@ -505,7 +505,7 @@ export abstract class RoomShell extends DurableObject<Env> {
     const queued = this.outbox
     this.outbox = []
     if (this.roomChanged) this.broadcastRoom()
-    queued.forEach((send) => send())
+    for (const send of queued) send()
     this.syncAlarm()
     return result
   }
@@ -536,7 +536,13 @@ export abstract class RoomShell extends DurableObject<Env> {
       locked: room.locked,
       listed: room.listed,
       hostId: room.hostId,
-      members: members.map((m) => ({ id: m.id, nickname: m.nickname, seat: m.seat, ready: m.ready, online: online.has(m.id) })),
+      members: members.map((m) => ({
+        id: m.id,
+        nickname: m.nickname,
+        seat: m.seat,
+        ready: m.ready,
+        online: online.has(m.id),
+      })),
       match: this.match && {
         id: this.match.id,
         seats: this.match.players.map((p) => ({ nickname: p.nickname, online: online.has(p.memberId), left: p.left })),

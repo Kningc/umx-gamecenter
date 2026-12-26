@@ -1,7 +1,10 @@
 const encoder = new TextEncoder()
 
 export function toBase64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '')
 }
 
 export function fromBase64Url(text: string): Uint8Array | null {
@@ -20,7 +23,9 @@ export function randomId(bytes: number): string {
 /** purpose 把不同用途的签名隔开，避免拿一种凭证冒充另一种。 */
 export async function hmac(secret: string, purpose: string, text: string): Promise<Uint8Array> {
   if (secret.length < 32) throw new Error('SESSION_SECRET 至少需要 32 个字符')
-  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
+    'sign',
+  ])
   return new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(`${purpose}\n${text}`)))
 }
 

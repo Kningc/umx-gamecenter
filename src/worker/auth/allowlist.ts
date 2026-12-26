@@ -16,5 +16,7 @@ export function canHost(env: Env, session: Session | null): boolean {
     console.error('HOST_ALLOWLIST 不是合法的 JSON 数组')
     return false
   }
-  return list.some((entry: { id?: unknown } | null) => Number.isInteger(entry?.id) && `gh:${entry!.id}` === session.playerId)
+  return list.some(
+    (entry: { id?: unknown } | null) => Number.isInteger(entry?.id) && `gh:${entry!.id}` === session.playerId,
+  )
 }

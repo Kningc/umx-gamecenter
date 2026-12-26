@@ -56,6 +56,7 @@ export interface GameRules<S, A, V, O, E, PE = E> {
 }
 
 // 注册表里放着各种游戏，具体类型在这里擦除
+// biome-ignore lint/suspicious/noExplicitAny: 注册表里各游戏的类型不同，只能在这里擦除
 export type AnyGameRules = GameRules<any, any, any, any, any, any>
 
 /** 回合制牌桌组件的属性。 */

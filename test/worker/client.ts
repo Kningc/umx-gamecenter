@@ -13,14 +13,20 @@ export class TestClient {
 
   constructor(ws: WebSocket) {
     this.ws = ws
-    ws.addEventListener('message', (e) => void this.messages.push(JSON.parse(e.data as string)))
-    ws.addEventListener('close', (e) => void (this.closed = { code: e.code, reason: e.reason }))
+    ws.addEventListener('message', (e) => {
+      this.messages.push(JSON.parse(e.data as string))
+    })
+    ws.addEventListener('close', (e) => {
+      this.closed = { code: e.code, reason: e.reason }
+    })
     ws.accept()
   }
 
   static async open(target: { fetch: (r: Request) => Promise<Response> }, playerId: string): Promise<TestClient> {
     const response = await target.fetch(
-      new Request('https://game.test/ws', { headers: { Upgrade: 'websocket', 'X-Player-Id': playerId, 'X-Room-Id': 'x' } }),
+      new Request('https://game.test/ws', {
+        headers: { Upgrade: 'websocket', 'X-Player-Id': playerId, 'X-Room-Id': 'x' },
+      }),
     )
     expect(response.status).toBe(101)
     return new TestClient(response.webSocket!)

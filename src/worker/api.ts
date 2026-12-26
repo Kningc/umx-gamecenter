@@ -17,13 +17,15 @@ const error = (status: number, code: string) => json({ error: code }, status)
 export async function handleApi(request: Request, env: Env, defaultGameId: string): Promise<Response> {
   const url = new URL(request.url)
   // 线上只用 HTTPS，否则身份 Cookie 会明文传输；本地开发除外
-  if (url.protocol === 'http:' && url.hostname !== 'localhost' && !url.hostname.endsWith('.localhost')) return error(403, 'https_only')
+  if (url.protocol === 'http:' && url.hostname !== 'localhost' && !url.hostname.endsWith('.localhost'))
+    return error(403, 'https_only')
   const path = url.pathname.slice('/api'.length)
   const route = `${request.method} ${path}`
 
   // 写操作和 WebSocket 必须来自自己的页面
   const upgrade = request.headers.get('Upgrade')?.toLowerCase() === 'websocket'
-  if ((request.method !== 'GET' || upgrade) && request.headers.get('Origin') !== url.origin) return error(403, 'bad_origin')
+  if ((request.method !== 'GET' || upgrade) && request.headers.get('Origin') !== url.origin)
+    return error(403, 'bad_origin')
 
   const session = await readSession(request, env)
 

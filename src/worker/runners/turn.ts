@@ -1,4 +1,4 @@
-import { createRng, randomSeed, type RngState, type StatefulRng } from '../../engine/rng.ts'
+import { createRng, type RngState, randomSeed, type StatefulRng } from '../../engine/rng.ts'
 import type { AnyGameRules, Step } from '../../engine/turn.ts'
 import type { Seat, Viewer } from '../../engine/types.ts'
 import type { GameCommand, GamePayload } from '../../protocol/messages.ts'

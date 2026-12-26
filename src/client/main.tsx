@@ -13,7 +13,9 @@ function App() {
   return (
     <main className="page">
       <h1>没有这个页面</h1>
-      <button onClick={() => navigate('/')}>回到首页</button>
+      <button type="button" onClick={() => navigate('/')}>
+        回到首页
+      </button>
     </main>
   )
 }

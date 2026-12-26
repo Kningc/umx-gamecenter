@@ -33,7 +33,11 @@ class FakeSocket {
     const msg = JSON.parse(data) as { t: string; id: string }
     this.sent.push(msg)
     if (this.dead) return
-    if (msg.t === 'hello') this.reply({ t: 'room.state', room: room('playing'), serverNow: Date.now() }, { t: 'game.state', matchId: 'm', rev: 1, view: {}, events: [], serverNow: Date.now() })
+    if (msg.t === 'hello')
+      this.reply(
+        { t: 'room.state', room: room('playing'), serverNow: Date.now() },
+        { t: 'game.state', matchId: 'm', rev: 1, view: {}, events: [], serverNow: Date.now() },
+      )
     this.reply({ t: 'ack', id: msg.id })
   }
   reply(...messages: object[]) {
@@ -48,7 +52,12 @@ class FakeSocket {
   }
 }
 
-const room = (phase: RoomView['phase']) => ({ phase, match: phase === 'waiting' ? null : { id: 'm' }, you: { memberId: 1, matchSeat: 0 } }) as unknown as RoomView
+const room = (phase: RoomView['phase']) =>
+  ({
+    phase,
+    match: phase === 'waiting' ? null : { id: 'm' },
+    you: { memberId: 1, matchSeat: 0 },
+  }) as unknown as RoomView
 
 let connection: RoomConnection
 beforeEach(async () => {

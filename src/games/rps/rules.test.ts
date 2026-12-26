@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { createRng } from '../../engine/rng.ts'
 import { testGameContract } from '../../engine/testkit.ts'
-import { rpsRules as rules, type Pick, type RpsState } from './rules.ts'
+import { PICKS, type Pick, type RpsState, rpsRules as rules } from './rules.ts'
 
-testGameContract(rules)
+testGameContract(rules, {
+  // 对手已经出手但还没揭晓时，换成别的手势，自己看到的应当不变
+  hiddenVariants: (state: RpsState, viewer) =>
+    PICKS.map((other) => ({ ...state, picks: state.picks.map((p, seat) => (p && seat !== viewer ? other : p)) })),
+})
 
 const ctx = (now = 0) => ({ now, rng: createRng([1, 2, 3, 4]) })
 const start = (target = 3) => rules.setup({ seatCount: 2, options: { target } }, ctx()).state

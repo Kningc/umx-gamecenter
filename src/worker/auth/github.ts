@@ -1,4 +1,4 @@
-import { getCookie, makeCookie, sessionCookie, type Session } from './session.ts'
+import { getCookie, makeCookie, type Session, sessionCookie } from './session.ts'
 import { randomId, seal, toBase64Url, unseal } from './sign.ts'
 
 interface Pending {
@@ -11,7 +11,7 @@ const callbackUrl = (request: Request) => new URL('/api/auth/github/callback', r
 
 function redirect(location: string, cookies: string[] = []): Response {
   const headers = new Headers({ Location: location, 'Cache-Control': 'no-store' })
-  cookies.forEach((c) => headers.append('Set-Cookie', c))
+  for (const cookie of cookies) headers.append('Set-Cookie', cookie)
   return new Response(null, { status: 302, headers })
 }
 

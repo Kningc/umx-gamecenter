@@ -11,7 +11,15 @@ const HANDS: { pick: Pick; icon: string; label: string }[] = [
 ]
 const icon = (pick: Pick | null) => HANDS.find((h) => h.pick === pick)?.icon ?? '—'
 
-export default function RpsBoard({ view, events, seats, mySeat, pending, serverNow, act }: BoardProps<RpsView, RpsAction, RpsEvent>) {
+export default function RpsBoard({
+  view,
+  events,
+  seats,
+  mySeat,
+  pending,
+  serverNow,
+  act,
+}: BoardProps<RpsView, RpsAction, RpsEvent>) {
   const [last, setLast] = useState<Extract<RpsEvent, { type: 'revealed' }> | null>(null)
   useEffect(() => {
     const revealed = events.findLast((e) => e.type === 'revealed')
@@ -36,7 +44,7 @@ export default function RpsBoard({ view, events, seats, mySeat, pending, serverN
         {seat === mySeat && '（你）'}
         {seats[seat]?.left ? ' · 已离开' : seats[seat]?.online ? '' : ' · 离线'}
       </div>
-      <div className="rps-hand" aria-label={view.picked[seat] ? '已出手' : '还没出手'}>
+      <div className="rps-hand" role="img" aria-label={view.picked[seat] ? '已出手' : '还没出手'}>
         {hand(seat)}
       </div>
       <div className="rps-score">
@@ -49,13 +57,25 @@ export default function RpsBoard({ view, events, seats, mySeat, pending, serverN
     <div className="rps">
       {player(top)}
       <div className="rps-middle">
-        {view.deadline === null ? '对局结束' : <>第 {view.round} 轮 · <Countdown until={view.deadline} now={serverNow} /></>}
+        {view.deadline === null ? (
+          '对局结束'
+        ) : (
+          <>
+            第 {view.round} 轮 · <Countdown until={view.deadline} now={serverNow} />
+          </>
+        )}
       </div>
       {player(bottom)}
       {mySeat !== null && (
         <div className="rps-hands">
           {HANDS.map((h) => (
-            <button key={h.pick} className={view.myPick === h.pick ? 'primary' : ''} disabled={pending || view.myPick !== null} onClick={() => act({ type: 'pick', pick: h.pick })}>
+            <button
+              type="button"
+              key={h.pick}
+              className={view.myPick === h.pick ? 'primary' : ''}
+              disabled={pending || view.myPick !== null}
+              onClick={() => act({ type: 'pick', pick: h.pick })}
+            >
               <span className="rps-icon">{h.icon}</span>
               {h.label}
             </button>

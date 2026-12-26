@@ -1,6 +1,14 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "lib": ["es2024"], "types": ["vite/client"] },
-  "include": ["cloudflare.config.ts", ".cloudflare/types", "src/worker", "src/protocol", "src/engine", "src/games/catalog.ts", "src/games/rules.ts"],
+  "include": [
+    "cloudflare.config.ts",
+    ".cloudflare/types",
+    "src/worker",
+    "src/protocol",
+    "src/engine",
+    "src/games/catalog.ts",
+    "src/games/rules.ts"
+  ],
   "exclude": ["**/*.test.ts", "src/engine/testkit.ts"]
 }

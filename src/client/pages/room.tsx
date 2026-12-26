@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { type FormEvent, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { boards } from '../../games/boards.ts'
 import { catalog } from '../../games/catalog.ts'
 import type { Me } from '../../protocol/http.ts'
@@ -29,13 +29,18 @@ export function RoomPage({ roomId }: { roomId: string }) {
     }
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 只在打开页面时自动进房一次
   useEffect(() => {
     // 开发模式下 effect 会跑两遍，只进一次房
     if (started.current) return
     started.current = true
     // 来过的人直接进；第一次来先问昵称，登录用户预填名字
     if (saved) void enter(saved)
-    else api<Me>('/me').then((me) => setSuggested(me.name), () => setSuggested(''))
+    else
+      api<Me>('/me').then(
+        (me) => setSuggested(me.name),
+        () => setSuggested(''),
+      )
   }, [])
 
   useEffect(() => {
@@ -50,7 +55,15 @@ export function RoomPage({ roomId }: { roomId: string }) {
   return <NicknameForm initial={suggested} error={error} onSubmit={enter} />
 }
 
-function NicknameForm({ initial, error, onSubmit }: { initial: string; error: string | null; onSubmit: (name: string) => Promise<void> }) {
+function NicknameForm({
+  initial,
+  error,
+  onSubmit,
+}: {
+  initial: string
+  error: string | null
+  onSubmit: (name: string) => Promise<void>
+}) {
   const [name, setName] = useState(initial)
   const [busy, setBusy] = useState(false)
   const submit = async (e: FormEvent) => {
@@ -64,9 +77,21 @@ function NicknameForm({ initial, error, onSubmit }: { initial: string; error: st
       <h1>进房前，先取个昵称</h1>
       <form className="card" onSubmit={submit}>
         <label htmlFor="nickname">你的昵称</label>
-        <input id="nickname" value={name} maxLength={MAX_NICKNAME} autoComplete="nickname" autoFocus onChange={(e) => setName(e.target.value)} />
-        {error && <p className="notice" role="alert">{errorText(error)}</p>}
-        <button className="primary big" disabled={busy || !name.trim()}>进入房间</button>
+        <input
+          id="nickname"
+          value={name}
+          maxLength={MAX_NICKNAME}
+          autoComplete="nickname"
+          onChange={(e) => setName(e.target.value)}
+        />
+        {error && (
+          <p className="notice" role="alert">
+            {errorText(error)}
+          </p>
+        )}
+        <button type="submit" className="primary big" disabled={busy || !name.trim()}>
+          进入房间
+        </button>
       </form>
     </main>
   )
@@ -78,9 +103,13 @@ function Closed({ code }: { code: string }) {
       <section className="card">
         <p>{errorText(code)}</p>
         {code === 'client_outdated' ? (
-          <button className="primary" onClick={() => location.reload()}>刷新页面</button>
+          <button type="button" className="primary" onClick={() => location.reload()}>
+            刷新页面
+          </button>
         ) : (
-          <button onClick={() => navigate('/')}>回到首页</button>
+          <button type="button" onClick={() => navigate('/')}>
+            回到首页
+          </button>
         )}
       </section>
     </main>
@@ -111,15 +140,31 @@ function Room({ connection }: { connection: RoomConnection }) {
       <header className="row">
         <h1>{catalog[room.gameId]?.name}</h1>
         <InviteButton />
-        <button className="quiet" onClick={() => confirm('离开房间？对局中离开会判负。') && send({ t: 'room.leave' })}>离开</button>
+        <button
+          type="button"
+          className="quiet"
+          onClick={() => confirm('离开房间？对局中离开会判负。') && send({ t: 'room.leave' })}
+        >
+          离开
+        </button>
       </header>
 
       {state.status !== 'open' ? (
-        <p className="notice" role="status">连接断开，正在重连…</p>
+        <p className="notice" role="status">
+          连接断开，正在重连…
+        </p>
       ) : (
-        state.slow && <p className="notice" role="status">网络有点慢，正在确认你的操作…</p>
+        state.slow && (
+          <p className="notice" role="status">
+            网络有点慢，正在确认你的操作…
+          </p>
+        )
       )}
-      {shownError && <p className="notice" role="alert">{shownError}</p>}
+      {shownError && (
+        <p className="notice" role="alert">
+          {shownError}
+        </p>
+      )}
       {room.notice === 'match_voided' && <p className="notice">游戏更新了，上一局已作废，重新开一局吧。</p>}
 
       {room.phase === 'waiting' ? (
@@ -149,11 +194,19 @@ function Room({ connection }: { connection: RoomConnection }) {
       {isHost && (
         <section className="card">
           <label className="check">
-            <input type="checkbox" checked={room.locked} onChange={(e) => send({ t: 'room.lock', locked: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={room.locked}
+              onChange={(e) => send({ t: 'room.lock', locked: e.target.checked })}
+            />
             锁定房间，新人不能进来
           </label>
           <label className="check">
-            <input type="checkbox" checked={room.listed} onChange={(e) => send({ t: 'room.configure', listed: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={room.listed}
+              onChange={(e) => send({ t: 'room.configure', listed: e.target.checked })}
+            />
             在大厅显示，名单里的朋友都能看到
           </label>
         </section>
@@ -174,7 +227,11 @@ function WaitingRoom({ room, isHost, send }: PanelProps) {
         <label className="field">
           游戏
           <select value={room.gameId} onChange={(e) => send({ t: 'room.configure', gameId: e.target.value })}>
-            {games.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            {games.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
           </select>
         </label>
       )}
@@ -184,6 +241,7 @@ function WaitingRoom({ room, isHost, send }: PanelProps) {
           <div className="choices">
             {option.choices.map((choice) => (
               <button
+                type="button"
                 key={String(choice.value)}
                 aria-pressed={room.options[option.key] === choice.value}
                 onClick={() => send({ t: 'room.configure', options: { [option.key]: choice.value } })}
@@ -196,20 +254,34 @@ function WaitingRoom({ room, isHost, send }: PanelProps) {
       ))}
       <div className="row">
         {me?.seat == null ? (
-          <button className="primary grow big" onClick={() => send({ t: 'room.sit' })}>入座</button>
+          <button type="button" className="primary grow big" onClick={() => send({ t: 'room.sit' })}>
+            入座
+          </button>
         ) : (
           <>
-            <button onClick={() => send({ t: 'room.stand' })}>观战</button>
+            <button type="button" onClick={() => send({ t: 'room.stand' })}>
+              观战
+            </button>
             {isHost ? (
-              <button className="primary grow big" onClick={() => send({ t: 'room.start' })}>开始</button>
+              <button type="button" className="primary grow big" onClick={() => send({ t: 'room.start' })}>
+                开始
+              </button>
             ) : (
-              <button className={me.ready ? 'grow big' : 'primary grow big'} onClick={() => send({ t: 'room.ready', ready: !me.ready })}>
+              <button
+                type="button"
+                className={me.ready ? 'grow big' : 'primary grow big'}
+                onClick={() => send({ t: 'room.ready', ready: !me.ready })}
+              >
                 {me.ready ? '取消准备' : '准备'}
               </button>
             )}
           </>
         )}
-        {isHost && me?.seat == null && <button onClick={() => send({ t: 'room.start' })}>开始</button>}
+        {isHost && me?.seat == null && (
+          <button type="button" onClick={() => send({ t: 'room.start' })}>
+            开始
+          </button>
+        )}
       </div>
     </section>
   )
@@ -219,12 +291,15 @@ function ResultPanel({ room, isHost, send }: PanelProps) {
   const winners = room.match?.result?.winners ?? []
   const names = winners.map((seat) => room.match?.seats[seat]?.nickname).join('、')
   const mine = room.you.matchSeat
-  const title = winners.length === 0 ? '这局没有赢家' : mine !== null && winners.includes(mine) ? '你赢了！' : `${names} 赢了`
+  const title =
+    winners.length === 0 ? '这局没有赢家' : mine !== null && winners.includes(mine) ? '你赢了！' : `${names} 赢了`
   return (
     <section className="card result" role="status">
       <strong>{title}</strong>
       {isHost ? (
-        <button className="primary big" onClick={() => send({ t: 'room.again' })}>再来一局 / 换游戏</button>
+        <button type="button" className="primary big" onClick={() => send({ t: 'room.again' })}>
+          再来一局 / 换游戏
+        </button>
       ) : (
         <span className="muted">等房主开下一局</span>
       )}
@@ -247,13 +322,20 @@ function Members({ room, isHost, send }: PanelProps) {
               {[
                 m.id === room.hostId && '房主',
                 !m.online && '离线',
-                room.phase === 'waiting' && (m.seat === null ? '观战' : m.id === room.hostId ? null : m.ready ? '已准备' : '未准备'),
+                room.phase === 'waiting' &&
+                  (m.seat === null ? '观战' : m.id === room.hostId ? null : m.ready ? '已准备' : '未准备'),
               ]
                 .filter(Boolean)
                 .join(' · ')}
             </span>
             {isHost && m.id !== room.you.memberId && (
-              <button className="quiet" onClick={() => confirm(`移出 ${m.nickname}？对方不能再进这个房间。`) && send({ t: 'room.kick', memberId: m.id })}>
+              <button
+                type="button"
+                className="quiet"
+                onClick={() =>
+                  confirm(`移出 ${m.nickname}？对方不能再进这个房间。`) && send({ t: 'room.kick', memberId: m.id })
+                }
+              >
                 移出
               </button>
             )}
@@ -270,7 +352,8 @@ function InviteButton() {
     const url = location.href
     try {
       // 手机上优先调起系统分享
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({ title: '一起玩游戏', url })
+      if (navigator.share && matchMedia('(pointer: coarse)').matches)
+        return await navigator.share({ title: '一起玩游戏', url })
       await navigator.clipboard.writeText(url)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
@@ -278,5 +361,9 @@ function InviteButton() {
       if (!(e instanceof DOMException && e.name === 'AbortError')) prompt('复制这个链接发给朋友', url)
     }
   }
-  return <button onClick={invite}>{copied ? '已复制链接' : '邀请朋友'}</button>
+  return (
+    <button type="button" onClick={invite}>
+      {copied ? '已复制链接' : '邀请朋友'}
+    </button>
+  )
 }

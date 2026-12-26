@@ -8,10 +8,13 @@
     "build": "vite build",
     "types": "cf workers types",
     "typecheck": "npm run types && tsc -p tsconfig.client.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.test.json",
+    "lint": "biome check .",
+    "format": "biome check --write .",
     "check:deps": "node scripts/check-deps.mjs",
+    "check:bundle": "node scripts/check-bundle.mjs",
     "test": "vitest run",
-    "check": "npm run check:deps && npm run typecheck && npm run test && npm run build && node scripts/check-bundle.mjs",
-    "deploy": "cf deploy"
+    "check": "npm run lint && npm run check:deps && npm run typecheck && npm run test && npm run build && npm run check:bundle",
+    "deploy": "npm run check && cf deploy"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -19,6 +22,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@cloudflare/vite-plugin": "^2.0.0",
     "@cloudflare/vitest-plugin": "^1.13.2",
     "@types/node": "^26.6.12",
@@ -29,5 +33,8 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^4.1.12"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

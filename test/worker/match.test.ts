@@ -72,7 +72,10 @@ it('到点自动结算；唤醒晚到时，先结算再处理新操作', async (
 
 it('发布后状态版本不符，对局作废', async () => {
   const { stub, a, b } = await playing()
-  await runInDurableObject(stub, (_i, s) => void s.storage.sql.exec(`UPDATE match SET data = json_set(data, '$.version', 0)`))
+  await runInDurableObject(
+    stub,
+    (_i, s) => void s.storage.sql.exec(`UPDATE match SET data = json_set(data, '$.version', 0)`),
+  )
   await evictDurableObject(stub)
   expect(await a.act(pick('rock'))).toBe('match_gone')
   await b.untilRoom((r) => r.notice === 'match_voided')
@@ -80,7 +83,8 @@ it('发布后状态版本不符，对局作废', async () => {
 
 it('用日志能重放出同样的局面；每次操作写入不超过 3 行', async () => {
   const { stub, a, b } = await playing(3)
-  const written = () => runInDurableObject(stub, (_i, s) => s.storage.sql.exec<{ n: number }>('SELECT count(*) n FROM match_log').one().n)
+  const written = () =>
+    runInDurableObject(stub, (_i, s) => s.storage.sql.exec<{ n: number }>('SELECT count(*) n FROM match_log').one().n)
   const before = await written()
   await a.act(pick('rock'))
   await b.act(pick('paper'))
@@ -88,7 +92,9 @@ it('用日志能重放出同样的局面；每次操作写入不超过 3 行', a
   expect((await written()) - before).toBe(3)
 
   await runInDurableObject(stub, (_i, s) => {
-    const rows = s.storage.sql.exec<{ at: number; entry: string }>('SELECT at, entry FROM match_log ORDER BY seq').toArray()
+    const rows = s.storage.sql
+      .exec<{ at: number; entry: string }>('SELECT at, entry FROM match_log ORDER BY seq')
+      .toArray()
     const [start, ...rest] = rows.map((r) => ({ at: r.at, ...(JSON.parse(r.entry) as Record<string, never>) }))
     const rules = turnRules.rps!
     const { seed, seatCount, options } = start as unknown as { seed: RngState; seatCount: number; options: unknown }
@@ -99,13 +105,17 @@ it('用日志能重放出同样的局面；每次操作写入不超过 3 行', a
       if (!r.ok) throw new Error(r.code)
       state = r.step.state as RpsState
     }
-    const saved = JSON.parse(s.storage.sql.exec<{ data: string }>('SELECT data FROM match').one().data) as { state: RpsState }
+    const saved = JSON.parse(s.storage.sql.exec<{ data: string }>('SELECT data FROM match').one().data) as {
+      state: RpsState
+    }
     // 截止时间取决于调用时刻，日志时间和它可能差几毫秒
     expect({ ...state, deadline: 0 }).toEqual({ ...saved.state, deadline: 0 })
 
     // 存档覆盖写和追加日志各算一行，加上最多一次 alarm
     const match = s.storage.sql.exec<{ head: string; data: string }>('SELECT head, data FROM match').one()
-    expect(s.storage.sql.exec('INSERT OR REPLACE INTO match VALUES (1, ?, ?)', match.head, match.data).rowsWritten).toBe(1)
+    expect(
+      s.storage.sql.exec('INSERT OR REPLACE INTO match VALUES (1, ?, ?)', match.head, match.data).rowsWritten,
+    ).toBe(1)
     expect(s.storage.sql.exec("INSERT INTO match_log (match_id, at, entry) VALUES ('x', 0, '{}')").rowsWritten).toBe(1)
   })
 })

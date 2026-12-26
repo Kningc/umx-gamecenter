@@ -22,11 +22,7 @@ export type RoomCommand =
 export type GameCommand = { t: 'game.act'; matchId: string; action: unknown }
 
 /** id 由客户端生成，服务器用同一个 id 回复；重发时保持不变。 */
-export type ClientMessage = { id: string } & (
-  | { t: 'hello'; v: number; nickname: string }
-  | RoomCommand
-  | GameCommand
-)
+export type ClientMessage = { id: string } & ({ t: 'hello'; v: number; nickname: string } | RoomCommand | GameCommand)
 
 // ---- 服务器 → 客户端 ----
 
