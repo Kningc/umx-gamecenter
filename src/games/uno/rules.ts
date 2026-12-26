@@ -3,6 +3,8 @@ import type { Seat, Viewer } from '../../engine/types.ts'
 import { type Card, COLORS, type Color, cardOf, DECK, matches, pointsOf } from './cards.ts'
 import { unoMeta } from './meta.ts'
 
+export type { Card, Color } from './cards.ts'
+
 // 规则依据和各版本差异的取舍，见 docs/games/uno.md
 
 const HAND_SIZE = 7

@@ -1,0 +1,275 @@
+.uno {
+  --uno-red: #c22f2a;
+  --uno-yellow: #f0bd2c;
+  --uno-green: #27783d;
+  --uno-blue: #2362b3;
+  --uno-wild: #25292c;
+  display: grid;
+  gap: 10px;
+}
+.uno ul,
+.uno ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.uno-players {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+.uno-player {
+  display: grid;
+  padding: 6px 10px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+  min-width: 0;
+}
+.uno-player.is-active {
+  border-color: var(--accent);
+}
+.uno-player.is-last {
+  color: var(--accent);
+  font-weight: 600;
+}
+.uno-player-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--text);
+}
+.uno-player-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.uno-player.is-active .uno-player-name::before {
+  content: "▸ ";
+  color: var(--accent);
+}
+/* 只给读屏软件 */
+.uno-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.uno-table {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--felt);
+  color: var(--on-felt);
+  font-size: 14px;
+}
+.uno-pile,
+.uno-now {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.uno-back {
+  width: 40px;
+  height: 58px;
+  border: 3px solid #fffdf7;
+  border-radius: 7px;
+  background: repeating-linear-gradient(45deg, var(--uno-wild) 0 5px, #3b4246 5px 10px);
+}
+.uno-card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border: 3px solid #fffdf7;
+  border-radius: 9px;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+}
+.uno-card.is-large {
+  width: 84px;
+}
+.uno .is-red {
+  background: var(--uno-red);
+  color: #ffffff;
+}
+.uno .is-yellow {
+  background: var(--uno-yellow);
+  color: #2b2100;
+}
+.uno .is-green {
+  background: var(--uno-green);
+  color: #ffffff;
+}
+.uno .is-blue {
+  background: var(--uno-blue);
+  color: #ffffff;
+}
+.uno .is-wild {
+  background: var(--uno-wild);
+}
+.uno-card.is-wild::after {
+  content: "";
+  position: absolute;
+  inset: auto 6px 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--uno-red) 25%,
+    var(--uno-yellow) 25% 50%,
+    var(--uno-green) 50% 75%,
+    var(--uno-blue) 75%
+  );
+}
+.uno-corner {
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.uno-symbol {
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  line-height: 1;
+}
+.is-large .uno-symbol {
+  font-size: 40px;
+}
+.uno-symbol svg {
+  width: 1.25em;
+  height: 1.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.uno-underline {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.uno-wild-word {
+  font-size: 0.7em;
+}
+.uno-color {
+  padding: 2px 12px;
+  border: 2px solid #fffdf7;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.uno-events {
+  /* 高度固定，内容变化时下面的手牌不会移动 */
+  height: 60px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 8px;
+}
+.uno-shout {
+  display: grid;
+  align-content: center;
+  max-width: 160px;
+  height: 60px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+.uno-shout-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+.uno-log {
+  min-width: 0;
+  max-height: 60px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.uno-log li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.uno-status {
+  min-height: 3em;
+  display: grid;
+  align-content: center;
+  text-align: center;
+}
+.uno-status.is-mine {
+  font-weight: 600;
+  color: var(--accent);
+}
+.uno-actions {
+  /* 没有按钮时也留着位置，避免手牌跳动时点错 */
+  min-height: 48px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.uno-actions .uno-color {
+  min-width: 48px;
+  border-radius: 10px;
+}
+.uno-hand {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+  gap: 8px 6px;
+}
+.uno-pick {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+}
+.uno-pick:disabled {
+  opacity: 1;
+}
+.uno-pick.is-playable .uno-card {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 3px 8px rgb(0 0 0 / 30%);
+}
+.uno-pick.is-chosen .uno-card {
+  transform: translateY(-6px);
+}
+.uno-pick.is-fresh .uno-card {
+  animation: uno-arrive 0.35s ease-out;
+}
+.uno-hand.is-my-turn .uno-pick:not(.is-playable) .uno-card {
+  filter: brightness(0.62) saturate(0.75);
+}
+@keyframes uno-arrive {
+  from {
+    transform: translateY(-18px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .uno-pick.is-fresh .uno-card {
+    animation: none;
+  }
+}

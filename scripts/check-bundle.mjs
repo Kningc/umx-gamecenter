@@ -17,7 +17,7 @@ if (!client.length || !server.length) problems.push('没有找到完整的构建
 if (!has(server, 'HOST_ALLOWLIST').length) problems.push('服务器产物里找不到白名单代码，检查脚本可能已失效')
 for (const marker of ['DEV_LOGIN', '/auth/dev?'])
   for (const f of has(files, marker)) problems.push(`${f} 含有本地假登录`)
-for (const marker of ['SESSION_SECRET', 'HOST_ALLOWLIST', 'already_picked'])
+for (const marker of ['SESSION_SECRET', 'HOST_ALLOWLIST', 'stateVersion'])
   for (const f of has(client, marker)) problems.push(`${f} 含有服务器代码（${marker}）`)
 
 if (problems.length) {

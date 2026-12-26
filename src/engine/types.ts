@@ -26,6 +26,8 @@ export interface GameMeta {
   mode: 'turn'
   seats: { min: number; max: number }
   options: OptionField[]
+  /** 规则返回的错误代码对应的提示；没写的用通用提示 */
+  errors?: Record<string, string>
 }
 
 /** 牌桌上一个座位的展示信息。 */
