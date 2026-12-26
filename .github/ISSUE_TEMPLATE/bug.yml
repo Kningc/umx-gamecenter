@@ -1,0 +1,26 @@
+name: 报告问题
+description: 卡住、掉线、显示不对、规则不对
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 你做了什么，看到了什么，本来应该怎样
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: 大概时间
+      description: 线上问题请写到分钟，方便查日志，例如 12 月 27 日 02:26
+  - type: input
+    id: device
+    attributes:
+      label: 设备和浏览器
+      placeholder: iPhone，微信内打开，开着代理
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: 请不要贴房间链接，拿到链接的人都能进房。

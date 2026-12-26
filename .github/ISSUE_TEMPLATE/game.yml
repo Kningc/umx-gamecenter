@@ -1,0 +1,39 @@
+name: 提议新游戏
+description: 动手之前先把规则说清楚
+labels: [game]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: 游戏和人数
+      placeholder: 五子棋，2 人
+    validations:
+      required: true
+  - type: textarea
+    id: rules
+    attributes:
+      label: 规则
+      description: 每局流程、每种操作谁能做、怎么算赢
+    validations:
+      required: true
+  - type: textarea
+    id: hidden
+    attributes:
+      label: 隐藏信息
+      description: 哪些内容对谁隐藏。没有就写“没有”
+    validations:
+      required: true
+  - type: textarea
+    id: edge
+    attributes:
+      label: 特殊情况
+      description: 超时、全员不操作、中途离开、平局、牌摸空等怎么处理
+    validations:
+      required: true
+  - type: dropdown
+    id: owner
+    attributes:
+      label: 谁来做
+      options: [我来做, 只是提议]
+    validations:
+      required: true

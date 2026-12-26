@@ -1,42 +1,44 @@
 # 游戏中心
 
-朋友间一起玩的网页游戏大厅，跑在 Cloudflare Workers 上。设计和边界见 [docs/architecture.md](docs/architecture.md)。
+[![CI](https://github.com/Kningc/umx-gamecenter/actions/workflows/ci.yml/badge.svg)](https://github.com/Kningc/umx-gamecenter/actions/workflows/ci.yml)
+
+和朋友一起玩的网页游戏大厅。一个人开房，把链接发到群里，朋友点开就能玩，不用注册。
+
+线上地址：<https://game.unimx.top>。建房需要维护者加入名单；拿到房间链接的人可以直接玩。
+
+## 现在有什么
+
+- **房间：** 邀请链接、观战、断线重连、房主移交、同一个房间连续换游戏
+- **游戏：** 猜拳。UNO 是下一个
+
+## 技术
+
+跑在 Cloudflare Workers 上，每个房间是一个 Durable Object，前端用 React 和 Vite，全部是 TypeScript。
+
+服务器决定一切，玩家只会收到自己该看到的内容。游戏规则是独立的纯函数，加一个游戏不需要改房间和大厅的代码。
 
 ## 本地运行
 
-需要 Node.js 24。
+需要 Node.js 24 或更高版本。
 
-1. `npm install`
-2. `cp .env.example .env.local`，把 `SESSION_SECRET` 换成至少 32 个字符的随机串
+1. `npm ci`
+2. 把 `.env.example` 复制一份，命名为 `.env.local`
 3. `npm run dev`，打开 <http://localhost:5173>，点“本地假登录”
 
-想在一台电脑上模拟两个人：房主用 `http://localhost:5173`，朋友把房间链接里的主机名换成 `friend.localhost`，两边身份互不相通。
+不需要 Cloudflare 账号。
 
-## 检查
+## 文档
 
-- `npm run check`：依赖规则、类型、测试、构建、产物检查，提交前跑一遍
-- `npm test`：只跑测试
+| 想做什么 | 看这里 |
+|---|---|
+| 参与开发、提 PR | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| 用 AI 写代码 | [AGENTS.md](AGENTS.md) |
+| 加一个新游戏 | [docs/adding-a-game.md](docs/adding-a-game.md) |
+| 编码规范 | [docs/coding-standards.md](docs/coding-standards.md) |
+| 了解设计 | [docs/architecture.md](docs/architecture.md) |
+| 部署和运维 | [docs/deployment.md](docs/deployment.md) |
+| 报告安全问题 | [SECURITY.md](SECURITY.md) |
 
-## 加一个回合制游戏
+## 许可
 
-1. 在 `src/games/<id>/` 写 `meta.ts`、`rules.ts`、`rules.test.ts` 和 `board/board.tsx`，可以照着 `rps` 写
-2. 在 `src/games/` 的 `catalog.ts`、`rules.ts`、`boards.ts` 各加一行
-3. 规则测试里调用 `testGameContract(rules)`，再补自己的规则
-
-## 部署
-
-线上地址：<https://game.unimx.top>。先登录一次 `npx cf auth login`，之后每次发布：
-
-```bash
-npm run check && npx cf deploy
-```
-
-密钥保存在 Cloudflare，平时发布不用再传。要改密钥或白名单时，编辑 `.env.deploy`（已被 git 忽略，格式同 `.env.example`），再运行：
-
-```bash
-npx cf deploy --secrets-file .env.deploy
-```
-
-- `HOST_ALLOWLIST` 是 JSON 数组，例如 `[{"id":123,"note":"小明"}]`。`id` 是 GitHub 数字 ID，打开 `https://api.github.com/users/<用户名>` 就能查到
-- 换域名时，要同时改 `cloudflare.config.ts` 里的 `domains` 和 GitHub OAuth 应用的回调地址 `https://<域名>/api/auth/github/callback`
-- 换 `SESSION_SECRET` 会让所有人退出登录，已有的房间链接也全部失效
+还没有选定开源许可证，目前保留所有权利。
