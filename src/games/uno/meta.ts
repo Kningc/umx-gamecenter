@@ -28,4 +28,11 @@ export const unoMeta: GameMeta = {
       default: 30,
     },
   ],
+  errors: {
+    not_your_turn: '还没轮到你',
+    nobody_to_catch: '晚了一步，已经抓不到了',
+    no_uno: '现在不用喊 UNO',
+    round_over: '这一局已经结束',
+    card_not_match: '这张牌现在不能出',
+  },
 }

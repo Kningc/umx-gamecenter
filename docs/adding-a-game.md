@@ -72,6 +72,8 @@ testGameContract(rules, {
 - `mySeat` 为 `null` 时是观战，不显示操作按钮。
 - `pending` 为 `true` 时禁用操作。
 - 倒计时用 `client/ui/countdown.tsx` 和 `serverNow`，不要用本机时间。
+- **手牌和按钮的位置不能自己动。** 会变多变少的内容要留出固定高度，否则玩家正要点就点错了。
+- 规则返回的错误代码，在 `meta.ts` 的 `errors` 里写上给玩家看的提示。
 - 刷新页面后 `events` 是空的，画面必须只靠 `view` 就能还原。
 - 从 `rules.ts` 只能用 `import type` 导入类型，避免把规则代码打包给浏览器。两边共用的常量放在 `meta.ts`。
 

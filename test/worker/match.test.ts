@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createRng, type RngState } from '../../src/engine/rng.ts'
 import type { RpsState, RpsView } from '../../src/games/rps/rules.ts'
 import { turnRules } from '../../src/games/rules.ts'
+import type { UnoAction, UnoView } from '../../src/games/uno/rules.ts'
 import { TestClient } from './client.ts'
 
 // 真实的 RoomDO + 回合制运行器 + 猜拳
@@ -13,7 +14,7 @@ async function playing(target = 1) {
   await stub.init({ roomId, creatorId: 'gh:1', creatorName: '房主' })
   const a = await TestClient.join(stub, 'gh:1', '甲')
   const b = await TestClient.join(stub, 'guest:b', '乙')
-  await a.ok({ t: 'room.configure', options: { target } })
+  await a.ok({ t: 'room.configure', gameId: 'rps', options: { target } })
   await b.ok({ t: 'room.ready', ready: true })
   await a.ok({ t: 'room.start' })
   return { stub, a, b }
@@ -118,4 +119,50 @@ it('用日志能重放出同样的局面；每次操作写入不超过 3 行', a
     ).toBe(1)
     expect(s.storage.sql.exec("INSERT INTO match_log (match_id, at, entry) VALUES ('x', 0, '{}')").rowsWritten).toBe(1)
   })
+})
+
+it('三个人联机玩完一局 UNO，中途反复休眠，谁都收不到别人的牌', async () => {
+  const roomId = crypto.randomUUID()
+  const stub = exports.RoomDO.getByName(roomId)
+  await stub.init({ roomId, creatorId: 'gh:1', creatorName: '房主' })
+  const players = [
+    await TestClient.join(stub, 'gh:1', '甲'),
+    await TestClient.join(stub, 'guest:b', '乙'),
+    await TestClient.join(stub, 'guest:c', '丙'),
+  ]
+  const host = players[0]!
+  await host.ok({ t: 'room.configure', gameId: 'uno' })
+  for (const guest of players.slice(1)) await guest.ok({ t: 'room.ready', ready: true })
+  await host.ok({ t: 'room.start' })
+
+  const viewOf = (c: TestClient) => c.game.view as UnoView
+  const choose = (v: UnoView): UnoAction => {
+    const [card] = v.playable
+    if (v.phase.kind === 'color') return { type: 'color', color: 'red' }
+    if (v.phase.kind === 'challenge') return { type: 'accept' }
+    return card === undefined ? { type: 'draw' } : { type: 'play', card, color: 'blue', uno: true }
+  }
+  for (let step = 0; host.room.phase === 'playing'; step++) {
+    if (step > 1_000) throw new Error('一直没有结束')
+    if (step % 15 === 14) await evictDurableObject(stub)
+    // 所有人看到的公开局面一致后再继续
+    const rev = await vi.waitFor(() => {
+      const revs = players.map((p) => p.game.rev)
+      if (new Set(revs).size > 1) throw new Error(`进度不一致：${revs}`)
+      return revs[0]!
+    })
+    const current = players[viewOf(host).turn]!
+    expect(viewOf(host).handCounts).toEqual(players.map((p) => viewOf(p).hand.length))
+    expect(await current.act(choose(viewOf(current)))).toBeNull()
+    await host.until((m) => m.t === 'game.state' && m.rev > rev)
+  }
+
+  const winner = host.room.match!.result!.winners[0]!
+  expect(viewOf(players[winner]!).hand).toEqual([])
+  // 其他人摸牌时，收到的消息里只有张数
+  for (const [seat, player] of players.entries())
+    for (const message of player.messages)
+      if (message.t === 'game.state')
+        for (const event of message.events as { type: string; seat: number; cards: unknown }[])
+          if (event.type === 'drew' && event.seat !== seat) expect(event.cards).toBeNull()
 })

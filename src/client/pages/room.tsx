@@ -120,13 +120,15 @@ function Room({ connection }: { connection: RoomConnection }) {
   const state = useSyncExternalStore(connection.subscribe, connection.getState)
   const { room, game } = state
   const [shownError, setShownError] = useState<string | null>(null)
+  const gameId = room?.gameId ?? ''
 
   useEffect(() => {
     if (!state.error) return
-    setShownError(errorText(state.error.code))
+    const { code } = state.error
+    setShownError(catalog[gameId]?.errors?.[code] ?? errorText(code))
     const timer = setTimeout(() => setShownError(null), 4000)
     return () => clearTimeout(timer)
-  }, [state.error])
+  }, [state.error, gameId])
 
   if (state.fatal) return <Closed code={state.fatal} />
   if (!room) return <main className="page muted">正在进入房间…</main>
@@ -149,22 +151,25 @@ function Room({ connection }: { connection: RoomConnection }) {
         </button>
       </header>
 
-      {state.status !== 'open' ? (
-        <p className="notice" role="status">
-          连接断开，正在重连…
-        </p>
-      ) : (
-        state.slow && (
+      {/* 悬浮显示：挤动页面会让人点错牌 */}
+      <div className="toasts">
+        {state.status !== 'open' ? (
           <p className="notice" role="status">
-            网络有点慢，正在确认你的操作…
+            连接断开，正在重连…
           </p>
-        )
-      )}
-      {shownError && (
-        <p className="notice" role="alert">
-          {shownError}
-        </p>
-      )}
+        ) : (
+          state.slow && (
+            <p className="notice" role="status">
+              网络有点慢，正在确认你的操作…
+            </p>
+          )
+        )}
+        {shownError && (
+          <p className="notice" role="alert">
+            {shownError}
+          </p>
+        )}
+      </div>
       {room.notice === 'match_voided' && <p className="notice">游戏更新了，上一局已作废，重新开一局吧。</p>}
 
       {room.phase === 'waiting' ? (

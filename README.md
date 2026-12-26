@@ -9,7 +9,12 @@
 ## 现在有什么
 
 - **房间：** 邀请链接、观战、断线重连、房主移交、同一个房间连续换游戏
-- **游戏：** 猜拳。UNO 是下一个
+- **游戏：** UNO（2–10 人，官方规则）、猜拳
+
+<p>
+  <img src="docs/images/uno-light.jpg" width="250" alt="手机上的 UNO 牌桌：打出万能牌时选颜色">
+  <img src="docs/images/uno-dark.jpg" width="250" alt="深色模式下的 10 人 UNO，先到 200 分">
+</p>
 
 ## 技术
 

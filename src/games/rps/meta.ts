@@ -18,4 +18,5 @@ export const rpsMeta: GameMeta = {
       default: 3,
     },
   ],
+  errors: { already_picked: '这一轮已经出过了' },
 }

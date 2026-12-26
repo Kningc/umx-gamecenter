@@ -1,0 +1,36 @@
+import { expect, it } from 'vitest'
+import { DECK } from '../cards.ts'
+import type { Card, UnoVisibleEvent } from '../rules.ts'
+import { cardName, describe, othersInOrder, sortHand } from './text.ts'
+
+const find = (name: string): Card => DECK.find((card) => cardName(card) === name)!
+const nameOf = (seat: number) => ['甲', '乙', '丙'][seat]!
+
+it('每种牌的名字都不同，颜色不同也分得清', () => {
+  expect(new Set(DECK.map(cardName)).size).toBe(4 * 13 + 2)
+  expect([find('红 5').color, find('万能 +4').color]).toEqual(['red', null])
+})
+
+it('手牌按颜色和大小排，和拿到的先后无关', () => {
+  const hand = ['万能 +4', '蓝 +2', '红 9', '蓝 3', '红 0', '万能牌', '绿 跳过'].map(find)
+  const sorted = sortHand(hand).map(cardName)
+  expect(sorted).toEqual(['红 0', '红 9', '绿 跳过', '蓝 3', '蓝 +2', '万能牌', '万能 +4'])
+  expect(sortHand([...hand].reverse()).map(cardName)).toEqual(sorted)
+})
+
+it('对手从自己的下一家开始排', () => {
+  expect(othersInOrder(4, 2)).toEqual([3, 0, 1])
+  expect(othersInOrder(3, null)).toEqual([0, 1, 2])
+})
+
+it.each<[UnoVisibleEvent, string]>([
+  [{ type: 'played', seat: 0, card: find('红 5'), color: 'red' }, '甲出了红 5'],
+  [{ type: 'played', seat: 0, card: find('万能牌'), color: 'blue' }, '甲出了万能牌，选了蓝色'],
+  [{ type: 'drew', seat: 1, reason: 'draw2', count: 2, cards: null }, '乙摸了 2 张'],
+  [{ type: 'drew', seat: 1, reason: 'turn', count: 1, cards: [find('绿 7')] }, '乙摸了 1 张：绿 7'],
+  [{ type: 'caught', seat: 0, by: 2 }, '丙抓到甲没喊 UNO'],
+  [{ type: 'challenged', seat: 1, target: 0, guilty: false }, '乙质疑失败'],
+  [{ type: 'roundOver', winner: 2, points: 87 }, '丙出完了，得 87 分'],
+])('事件 %#：%s', (event, text) => {
+  expect(describe(event, nameOf)).toBe(text)
+})

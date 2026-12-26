@@ -6,5 +6,6 @@ import type { BoardProps } from '../engine/turn.ts'
 export type AnyBoard = LazyExoticComponent<ComponentType<BoardProps<any, any, any>>>
 
 export const boards: Readonly<Record<string, AnyBoard>> = {
+  uno: lazy(() => import('./uno/board/board.tsx')),
   rps: lazy(() => import('./rps/board/board.tsx')),
 }
