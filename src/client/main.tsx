@@ -18,8 +18,13 @@ function App() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const isLocal = location.hostname === 'localhost' || location.hostname.endsWith('.localhost')
+if (location.protocol === 'http:' && !isLocal) {
+  location.replace(location.href.replace(/^http:/, 'https:'))
+} else {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}

@@ -169,6 +169,14 @@ describe('凭链接进房', () => {
     }
   })
 
+  it('线上不接受 HTTP，本地开发可以', async () => {
+    const status = async (url: string) => (await handleApi(new Request(url), env, 'rps')).status
+    expect(await status('http://game.test/api/me')).toBe(403)
+    expect(await status('http://game.test/api/auth/github')).toBe(403)
+    expect(await status('http://localhost:5173/api/me')).toBe(200)
+    expect(await status('http://friend.localhost:5173/api/me')).toBe(200)
+  })
+
   it('维护开关拒绝建房和进房', async () => {
     const cookie = await login(1)
     const roomId = await createRoom(cookie)

@@ -23,13 +23,20 @@
 2. 在 `src/games/` 的 `catalog.ts`、`rules.ts`、`boards.ts` 各加一行
 3. 规则测试里调用 `testGameContract(rules)`，再补自己的规则
 
-## 上线
+## 部署
 
-还没有部署过。上线前要做：
+线上地址：<https://game.unimx.top>。先登录一次 `npx cf auth login`，之后每次发布：
 
-1. 在 GitHub 注册 OAuth 应用，回调地址填 `https://<域名>/api/auth/github/callback`
-2. 给 Worker 设置四个密钥：`SESSION_SECRET`、`HOST_ALLOWLIST`、`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`
-3. 在 `cloudflare.config.ts` 里加上 `domains: ['<域名>']`
-4. 在 Cloudflare 给 `/api/*` 加一条按 IP 的限流规则
+```bash
+npm run check && npx cf deploy
+```
 
-`HOST_ALLOWLIST` 是 JSON 数组，例如 `[{"id":123,"note":"小明"}]`。`id` 是 GitHub 数字 ID，打开 `https://api.github.com/users/<用户名>` 就能查到。
+密钥保存在 Cloudflare，平时发布不用再传。要改密钥或白名单时，编辑 `.env.deploy`（已被 git 忽略，格式同 `.env.example`），再运行：
+
+```bash
+npx cf deploy --secrets-file .env.deploy
+```
+
+- `HOST_ALLOWLIST` 是 JSON 数组，例如 `[{"id":123,"note":"小明"}]`。`id` 是 GitHub 数字 ID，打开 `https://api.github.com/users/<用户名>` 就能查到
+- 换域名时，要同时改 `cloudflare.config.ts` 里的 `domains` 和 GitHub OAuth 应用的回调地址 `https://<域名>/api/auth/github/callback`
+- 换 `SESSION_SECRET` 会让所有人退出登录，已有的房间链接也全部失效

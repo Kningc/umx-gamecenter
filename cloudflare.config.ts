@@ -6,7 +6,8 @@ export default defineConfig({
     name: 'game-center',
     compatibilityDate: '2026-12-01',
     entrypoint,
-    // 只走自有域名，避免绕过域名上的限流规则。上线前在这里加 domains: ['你的域名']
+    // 只走自有域名，避免绕过域名上的限流规则。换域名时，GitHub OAuth 应用的回调地址要一起改
+    domains: ['game.unimx.top'],
     workersDev: false,
     previewUrls: false,
     observability: { enabled: true },
