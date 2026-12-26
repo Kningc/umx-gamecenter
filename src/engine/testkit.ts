@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { createRng, type RngState } from './rng.ts'
 import type { AnyGameRules, Rng } from './turn.ts'
@@ -12,6 +13,8 @@ export interface ContractOptions {
   hiddenVariants: (state: any, viewer: Viewer) => unknown[]
   /** 随机选一个操作；返回 null 表示这个座位暂时不动。默认用规则自带的 bot。 */
   pick?: (view: unknown, seat: Seat, rng: Rng) => unknown
+  /** 用哪些房间选项，默认全部用默认值 */
+  options?: Record<string, unknown>
   /** 每一步之后的额外检查，例如牌的总数不变 */
   invariant?: (state: unknown, seatCount: number) => void
   games?: number
@@ -45,22 +48,30 @@ export function testGameContract(rules: AnyGameRules, opts: ContractOptions): vo
     const log: Input[] = []
     let now = 1_000
     const ctx = () => ({ now, rng })
-    const options = rules.parseOptions({})
+    const options = rules.parseOptions(opts.options ?? {})
 
     const checkHidden = (state: unknown) => {
       const viewers: Viewer[] = ['spectator', ...Array.from({ length: seatCount }, (_, seat) => seat)]
       for (const viewer of viewers) {
         for (const variant of opts.hiddenVariants(state, viewer)) {
           variants++
-          expect(rules.view(variant, viewer), `view 向 ${viewer} 泄露了隐藏信息`).toEqual(rules.view(state, viewer))
+          const original = rules.view(state, viewer)
+          const changed = rules.view(variant, viewer)
+          // 每一步都要比较，expect 太慢，只在不同时用它显示差异
+          if (!isDeepStrictEqual(changed, original))
+            expect(changed, `view 向 ${viewer} 泄露了隐藏信息`).toStrictEqual(original)
         }
       }
     }
 
     const check = (state: unknown) => {
-      expect(JSON.parse(JSON.stringify(state)), '状态必须能存成 JSON').toEqual(state)
-      opts.invariant?.(state, seatCount)
-      checkHidden(state)
+      // 重放时只看最后的结果，不用再检查一遍
+      if (!script) {
+        const saved: unknown = JSON.parse(JSON.stringify(state))
+        if (!isDeepStrictEqual(saved, state)) expect(saved, '状态必须能存成 JSON').toStrictEqual(state)
+        opts.invariant?.(state, seatCount)
+        checkHidden(state)
+      }
       return deepFreeze(state)
     }
 
@@ -116,9 +127,9 @@ export function testGameContract(rules: AnyGameRules, opts: ContractOptions): vo
     return { state, log }
   }
 
-  describe(`${rules.id} 通用约定`, () => {
+  describe(`${rules.id} 通用约定${opts.options ? ` ${JSON.stringify(opts.options)}` : ''}`, () => {
     const counts = [...new Set([rules.seats.min, rules.seats.max])]
-    it.each(counts)('%i 人随机对局能结束，重放结果一致', (seatCount) => {
+    it.each(counts)('%i 人随机对局能结束，重放结果一致', { timeout: 30_000 }, (seatCount) => {
       for (let seed = 1; seed <= games; seed++) {
         const first = play(seatCount, seed)
         expect(play(seatCount, seed, first.log).state).toEqual(first.state)

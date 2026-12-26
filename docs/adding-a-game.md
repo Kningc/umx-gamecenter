@@ -27,7 +27,9 @@ src/games/<id>/
 
 `<id>` 用小写字母、数字和连字符。接口和每个方法的约定写在 `src/engine/turn.ts`。
 
-然后在 `src/games/` 的 `catalog.ts`、`rules.ts` 和 `boards.ts` 各登记一行。
+规则较长时可以拆成几个文件，例如把牌组放进 `cards.ts`。
+
+牌桌也做好之后，再到 `src/games/` 的 `catalog.ts`、`rules.ts` 和 `boards.ts` 各登记一行。**登记之前玩家看不到这个游戏**，所以大游戏可以先合并规则和测试，牌桌另开 PR。
 
 几个容易踩的坑：
 
@@ -57,6 +59,8 @@ testGameContract(rules, {
 它只检查 `view`。如果事件里带有隐藏信息，还要自己给 `redact` 写测试。
 
 然后给每条规则和边界情况各写一个测试。
+
+有多种赛制时，用 `options` 各跑一遍。
 
 规则里实现 `bot` 的话，通用测试会自动用它来玩；没有实现，就要传入 `pick`。
 
