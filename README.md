@@ -35,6 +35,7 @@
 | 用 AI 写代码 | [AGENTS.md](AGENTS.md) |
 | 加一个新游戏 | [docs/adding-a-game.md](docs/adding-a-game.md) |
 | 编码规范 | [docs/coding-standards.md](docs/coding-standards.md) |
+| 看 UNO 采用的规则 | [docs/games/uno.md](docs/games/uno.md) |
 | 了解设计 | [docs/architecture.md](docs/architecture.md) |
 | 部署和运维 | [docs/deployment.md](docs/deployment.md) |
 | 报告安全问题 | [SECURITY.md](SECURITY.md) |
