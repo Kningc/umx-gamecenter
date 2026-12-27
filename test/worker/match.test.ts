@@ -71,6 +71,23 @@ it('到点自动结算；唤醒晚到时，先结算再处理新操作', async (
   expect(view(a)).toMatchObject({ round: 3, myPick: 'rock' })
 })
 
+it('更新前建的房间缺少新加的选项，开局时按默认值补齐', async () => {
+  const roomId = crypto.randomUUID()
+  const stub = exports.RoomDO.getByName(roomId)
+  await stub.init({ roomId, creatorId: 'gh:1', creatorName: '房主' })
+  const a = await TestClient.join(stub, 'gh:1', '甲')
+  const b = await TestClient.join(stub, 'guest:b', '乙')
+  await a.ok({ t: 'room.configure', gameId: 'uno', options: { target: 200, stack: 'up' } })
+  await b.ok({ t: 'room.ready', ready: true })
+  await runInDurableObject(
+    stub,
+    (_i, s) => void s.storage.sql.exec(`UPDATE room SET data = json_set(data, '$.options', json('{"target":200}'))`),
+  )
+  await evictDurableObject(stub, { webSockets: 'hibernate' })
+  await a.ok({ t: 'room.start' })
+  expect((a.game.view as UnoView).options).toEqual(turnRules.uno!.parseOptions({ target: 200 }))
+})
+
 it('发布后状态版本不符，对局作废', async () => {
   const { stub, a, b } = await playing()
   await runInDurableObject(
@@ -139,7 +156,7 @@ it('三个人联机玩完一局 UNO，中途反复休眠，谁都收不到别人
   const choose = (v: UnoView): UnoAction => {
     const [card] = v.playable
     if (v.phase.kind === 'color') return { type: 'color', color: 'red' }
-    if (v.phase.kind === 'challenge') return { type: 'accept' }
+    if (v.phase.kind === 'penalty') return { type: 'accept' }
     return card === undefined ? { type: 'draw' } : { type: 'play', card, color: 'blue', uno: true }
   }
   for (let step = 0; host.room.phase === 'playing'; step++) {

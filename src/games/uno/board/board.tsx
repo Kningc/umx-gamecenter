@@ -3,7 +3,7 @@ import { Countdown } from '../../../client/ui/countdown.tsx'
 import type { BoardProps } from '../../../engine/turn.ts'
 import type { Card, Color, UnoAction, UnoView, UnoVisibleEvent } from '../rules.ts'
 import { CardFace } from './card.tsx'
-import { COLOR_NAMES, COLOR_ORDER, cardName, describe, othersInOrder, sortHand } from './text.ts'
+import { COLOR_NAMES, COLOR_ORDER, cardName, describe, othersInOrder, penaltyStatus, sortHand } from './text.ts'
 import './board.css'
 
 type Props = BoardProps<UnoView, UnoAction, UnoVisibleEvent>
@@ -22,7 +22,7 @@ export default function UnoBoard({ view, events, seats, mySeat, pending, serverN
   const { phase } = view
   const myTurn = mySeat !== null && view.turn === mySeat && view.deadline !== null && phase.kind !== 'roundOver'
   const hand = sortHand(view.hand)
-  const canCallUno = myTurn && hand.length === 2 && view.playable.length > 0
+  const canCallUno = myTurn && view.options.unoPenalty > 0 && hand.length === 2 && view.playable.length > 0
   const wildCard =
     choosing !== null && view.playable.includes(choosing) ? hand.find((c) => c.id === choosing) : undefined
 
@@ -52,9 +52,9 @@ export default function UnoBoard({ view, events, seats, mySeat, pending, serverN
         <div className="uno-pile">
           <span className="uno-back" aria-hidden="true" />
           <span>剩 {view.drawPileCount} 张</span>
-          {view.target > 0 && mySeat !== null && (
+          {view.options.target > 0 && mySeat !== null && (
             <span>
-              你 {view.scores[mySeat]}/{view.target} 分
+              你 {view.scores[mySeat]}/{view.options.target} 分
             </span>
           )}
         </div>
@@ -142,7 +142,7 @@ function PlayerChip({ view, seat, info }: { view: UnoView; seat: number; info: P
       </span>
       <span className="uno-player-note">
         {left ? '已离开' : `${count} 张`}
-        {view.target > 0 && ` · ${view.scores[seat]} 分`}
+        {view.options.target > 0 && ` · ${view.scores[seat]} 分`}
         {mark === '离线' && ' · 离线'}
       </span>
     </li>
@@ -161,7 +161,7 @@ function Status(props: {
   if (phase.kind === 'roundOver')
     return `${phase.winner === null ? '没人得分' : `${nameOf(phase.winner)}得 ${phase.points} 分`}，马上开始下一局`
   if (!myTurn) {
-    if (phase.kind === 'challenge') return `等${nameOf(view.turn)}决定要不要质疑`
+    if (phase.kind === 'penalty') return `${nameOf(view.turn)}要被罚 ${phase.count} 张，正在考虑`
     return `轮到${nameOf(view.turn)}`
   }
   if (wildCard) {
@@ -169,14 +169,15 @@ function Status(props: {
     return risky ? `你还有${COLOR_NAMES[risky]}色牌，被质疑要摸 4 张。选颜色就打出` : '选颜色就打出'
   }
   switch (phase.kind) {
-    case 'challenge':
-      return `${nameOf(phase.by)}对你出了 +4。质疑成功，对方摸 4 张；失败，你摸 6 张`
+    case 'penalty':
+      return penaltyStatus(phase, view.playable.length > 0, nameOf(phase.by))
     case 'color':
       return '轮到你，先选一种颜色'
     case 'drawn':
-      return '摸到能出的牌，要打出吗？'
+      return view.canPass ? '摸到能出的牌，要打出吗？' : '摸到能出的牌，必须打出'
     default:
-      return view.playable.length > 0 ? '轮到你，亮着的牌可以出' : '轮到你，没有能出的牌'
+      if (view.playable.length === 0) return '轮到你，没有能出的牌'
+      return view.canDraw ? '轮到你，亮着的牌可以出' : '轮到你，有能出的牌，必须出一张'
   }
 }
 
@@ -205,33 +206,37 @@ function UnoButton(props: {
   )
 }
 
+const DRAW_LABELS = { one: '摸一张', five: '摸到能出为止（最多 5 张）', until: '摸到能出为止' }
+
 function TurnButtons({ view, pending, act }: { view: UnoView; pending: boolean; act: Props['act'] }) {
   switch (view.phase.kind) {
     case 'color':
       return <ColorButtons disabled={pending} onPick={(color) => act({ type: 'color', color })} />
-    case 'challenge':
+    case 'penalty':
       return (
         <>
           <button type="button" disabled={pending} onClick={() => act({ type: 'accept' })}>
-            接受，摸 4 张
+            接受，摸 {view.phase.count} 张
           </button>
-          <button type="button" disabled={pending} onClick={() => act({ type: 'challenge' })}>
-            质疑
-          </button>
+          {view.phase.canChallenge && (
+            <button type="button" disabled={pending} onClick={() => act({ type: 'challenge' })}>
+              质疑，失败摸 {view.phase.count + 2} 张
+            </button>
+          )}
         </>
       )
     case 'drawn':
-      return (
+      return view.canPass ? (
         <button type="button" disabled={pending} onClick={() => act({ type: 'pass' })}>
           留下，不出
         </button>
-      )
+      ) : null
     case 'turn':
-      return (
+      return view.canDraw ? (
         <button type="button" disabled={pending} onClick={() => act({ type: 'draw' })}>
-          摸一张
+          {DRAW_LABELS[view.options.draw]}
         </button>
-      )
+      ) : null
     default:
       return null
   }

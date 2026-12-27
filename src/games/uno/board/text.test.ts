@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { DECK } from '../cards.ts'
 import type { Card, UnoVisibleEvent } from '../rules.ts'
-import { cardName, describe, othersInOrder, sortHand } from './text.ts'
+import { cardName, describe, othersInOrder, penaltyStatus, sortHand } from './text.ts'
 
 const find = (name: string): Card => DECK.find((card) => cardName(card) === name)!
 const nameOf = (seat: number) => ['甲', '乙', '丙'][seat]!
@@ -30,7 +30,15 @@ it.each<[UnoVisibleEvent, string]>([
   [{ type: 'drew', seat: 1, reason: 'turn', count: 1, cards: [find('绿 7')] }, '乙摸了 1 张：绿 7'],
   [{ type: 'caught', seat: 0, by: 2 }, '丙抓到甲没喊 UNO'],
   [{ type: 'challenged', seat: 1, target: 0, guilty: false }, '乙质疑失败'],
+  [{ type: 'penaltyPassed', seat: 2, count: 6 }, '罚牌共 6 张，轮到丙'],
   [{ type: 'roundOver', winner: 2, points: 87 }, '丙出完了，得 87 分'],
 ])('事件 %#：%s', (event, text) => {
   expect(describe(event, nameOf)).toBe(text)
+})
+
+it('被罚时只说真正能做的选择', () => {
+  const phase = { kind: 'penalty', by: 0, count: 6, canChallenge: false } as const
+  expect(penaltyStatus(phase, false, '甲')).toBe('甲罚你 6 张')
+  expect(penaltyStatus(phase, true, '甲')).toBe('甲罚你 6 张，亮着的牌能挡')
+  expect(penaltyStatus({ ...phase, count: 4, canChallenge: true }, false, '甲')).toBe('甲罚你 4 张。觉得对方违规就质疑')
 })

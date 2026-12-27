@@ -9,12 +9,26 @@ export interface Outcome {
   scores?: number[]
 }
 
+export type OptionValue = string | number | boolean
+
 /** 房间里可以调的一个开关。界面按它自动生成，不用为每个游戏写设置页。 */
 export interface OptionField {
   key: string
   label: string
-  choices: { value: string | number | boolean; label: string }[]
-  default: string | number | boolean
+  /** 一句话说明，选项名说不清时才写 */
+  help?: string
+  /** 有分组的开关收在“调整规则”里，由预设统一设置；没有分组的一直显示，预设不改它 */
+  group?: string
+  choices: { value: OptionValue; label: string }[]
+  default: OptionValue
+}
+
+/** 一组搭配好的规则。只写和默认值不同的开关，其余有分组的开关都恢复默认。 */
+export interface OptionPreset {
+  id: string
+  name: string
+  tagline: string
+  options: Record<string, OptionValue>
 }
 
 /** 游戏元信息，服务器和浏览器都能用，不含规则代码。 */
@@ -26,6 +40,8 @@ export interface GameMeta {
   mode: 'turn'
   seats: { min: number; max: number }
   options: OptionField[]
+  /** 第一个应当全是默认值 */
+  presets?: OptionPreset[]
   /** 规则返回的错误代码对应的提示；没写的用通用提示 */
   errors?: Record<string, string>
 }

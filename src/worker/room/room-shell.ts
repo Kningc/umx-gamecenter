@@ -333,7 +333,8 @@ export abstract class RoomShell extends DurableObject<Env> {
     this.match = {
       id: crypto.randomUUID(),
       gameId: room.gameId,
-      options: room.options,
+      // 房间可能是更新之前建的，存下来的选项会缺少后来新加的开关
+      options: this.parseOptions(room.gameId, room.options),
       players: seated.map((m) => ({ memberId: m.id, nickname: m.nickname, left: false })),
       result: null,
       acks: seated.map(() => []),

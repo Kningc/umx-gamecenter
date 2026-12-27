@@ -7,6 +7,7 @@ import { api, errorCode } from '../net/http.ts'
 import { RoomConnection } from '../net/room-connection.ts'
 import { navigate } from '../router.ts'
 import { errorText } from '../ui/text.ts'
+import { MatchRules, RoomOptions } from './room-options.tsx'
 
 const NICKNAME_KEY = 'nickname'
 
@@ -136,11 +137,12 @@ function Room({ connection }: { connection: RoomConnection }) {
   const send = (command: RoomCommand) => connection.send(command)
   const isHost = room.hostId === room.you.memberId
   const Board = boards[room.gameId]
+  const meta = catalog[room.gameId]
 
   return (
     <main className="page">
       <header className="row">
-        <h1>{catalog[room.gameId]?.name}</h1>
+        <h1>{meta?.name}</h1>
         <InviteButton />
         <button
           type="button"
@@ -191,6 +193,7 @@ function Room({ connection }: { connection: RoomConnection }) {
               />
             </Suspense>
           )}
+          {meta && <MatchRules meta={meta} options={room.options} />}
           {room.you.matchSeat === null && <p className="muted">你在观战，这局结束后可以入座。</p>}
         </>
       )}
@@ -240,23 +243,7 @@ function WaitingRoom({ room, isHost, send }: PanelProps) {
           </select>
         </label>
       )}
-      {meta?.options.map((option) => (
-        <fieldset key={option.key} className="field" disabled={!isHost}>
-          <legend>{option.label}</legend>
-          <div className="choices">
-            {option.choices.map((choice) => (
-              <button
-                type="button"
-                key={String(choice.value)}
-                aria-pressed={room.options[option.key] === choice.value}
-                onClick={() => send({ t: 'room.configure', options: { [option.key]: choice.value } })}
-              >
-                {choice.label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      ))}
+      {meta && <RoomOptions meta={meta} options={room.options} isHost={isHost} send={send} />}
       <div className="row">
         {me?.seat == null ? (
           <button type="button" className="primary grow big" onClick={() => send({ t: 'room.sit' })}>
