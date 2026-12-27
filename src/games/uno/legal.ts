@@ -1,5 +1,5 @@
 import type { Seat } from '../../engine/types.ts'
-import { type Card, type Color, cardOf, goesWith, identical, matches } from './cards.ts'
+import { type Card, type Color, cardOf, goesWith, identical, isPenaltyWild, matches } from './cards.ts'
 import { canFinishWith, canJumpOn } from './options.ts'
 import type { PenaltyPhase, UnoState } from './rules.ts'
 
@@ -16,13 +16,21 @@ export const hasColor = (s: UnoState, seat: Seat, color: Color | null) =>
 /** 被罚时，这张牌能不能把罚牌推给别人 */
 function answersPenalty(s: UnoState, phase: PenaltyPhase, card: Card): boolean {
   const { stack, deflect } = s.options
+  const { last } = phase
   const sameColor = card.color === s.color
+  // 反面的 +5 和万能抽色自成一类，不和别的罚牌互相压
+  const small = last === 'draw2' || last === 'draw1'
+  const big = last === 'wild4' || last === 'wild2'
   switch (card.face.kind) {
     case 'draw2':
+    case 'draw1':
       if (stack === 'none') return false
-      return phase.last === 'draw2' || stack === 'any' || (stack === 'color' && sameColor)
+      return small || (big && (stack === 'any' || (stack === 'color' && sameColor)))
     case 'wild4':
-      return stack !== 'none' && (phase.last === 'wild4' || stack !== 'same')
+    case 'wild2':
+      return stack !== 'none' && (big || (small && stack !== 'same'))
+    case 'draw5':
+      return stack !== 'none' && last === 'draw5'
     case 'reverse':
       return deflect !== 'none' && sameColor
     case 'skip':
@@ -35,7 +43,7 @@ function answersPenalty(s: UnoState, phase: PenaltyPhase, card: Card): boolean {
 /** 正常出牌时，这张牌为什么接不上；能接就返回 null */
 export function mismatch(s: UnoState, seat: Seat, card: Card): string | null {
   if (!matches(card, topCard(s), s.color)) return 'card_not_match'
-  if (card.face.kind === 'wild4' && s.options.wild4 === 'strict' && hasColor(s, seat, s.color))
+  if (isPenaltyWild(card.face.kind) && s.options.wild4 === 'strict' && hasColor(s, seat, s.color))
     return 'wild4_not_allowed'
   return null
 }
@@ -58,7 +66,7 @@ export const playableCards = (s: UnoState, seat: Seat) =>
 /** 摸到能出的牌之后，能不能留下。不能逼人违规出 +4，所以那种情况总是可以留下。 */
 export function canKeep(s: UnoState, seat: Seat, id: number): boolean {
   if (!s.options.mustPlayDrawn) return true
-  return cardOf(id).face.kind === 'wild4' && s.options.wild4 === 'challenge' && hasColor(s, seat, s.color)
+  return isPenaltyWild(cardOf(id).face.kind) && s.options.wild4 === 'challenge' && hasColor(s, seat, s.color)
 }
 
 /** 不管轮到谁，手里哪些牌现在能抢出来 */

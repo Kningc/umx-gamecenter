@@ -1,4 +1,4 @@
-import { type Card, DECK } from './cards.ts'
+import { type Card, DECK, isPenalty, type PenaltyKind } from './cards.ts'
 import { unoMeta } from './meta.ts'
 
 /** 每一项的含义见 meta.ts 里的说明 */
@@ -8,6 +8,7 @@ export interface UnoOptions {
   /** target 为 0 时不起作用 */
   scoring: 'winner' | 'penalty' | 'knockout'
   turnSeconds: number
+  deck: 'classic' | 'flip'
   stack: 'none' | 'same' | 'up' | 'color' | 'any'
   deflect: 'none' | 'reverse' | 'both'
   wild4: 'challenge' | 'free' | 'strict'
@@ -56,7 +57,7 @@ export function canFinishWith(card: Card, rule: UnoOptions['lastCard']): boolean
     case 'colored':
       return card.color !== null
     case 'numberOrDraw':
-      return kind === 'number' || kind === 'draw2' || kind === 'wild4'
+      return kind === 'number' || isPenalty(kind)
     case 'number':
       return kind === 'number'
   }
@@ -65,7 +66,7 @@ export function canFinishWith(card: Card, rule: UnoOptions['lastCard']): boolean
 /** 发完牌，一副至少要剩这么多，否则很快就没牌可摸 */
 const MIN_LEFT = 35
 
-/** 实际用几副牌 */
+/** 实际用几副牌。翻转牌组只多 4 张，按同样的标准算 */
 export const decksFor = (options: UnoOptions, seatCount: number) =>
   DECK.length - seatCount * options.handSize < MIN_LEFT ? 2 : options.decks
 
@@ -80,8 +81,8 @@ export function canJumpOn(top: Card, rule: UnoOptions['jumpIn']): boolean {
  * 罚牌要不要停下来等。能叠、能挡、能抢时都要等。
  * 只看规则，不看手牌：直接罚就等于告诉别人他没有能应对的牌。
  */
-export const penaltyWaits = (options: UnoOptions, top: Card) =>
-  options.stack !== 'none' || options.deflect !== 'none' || canJumpOn(top, options.jumpIn)
+export const penaltyWaits = (options: UnoOptions, last: PenaltyKind, top: Card) =>
+  (options.stack !== 'none' && last !== 'wildColor') || options.deflect !== 'none' || canJumpOn(top, options.jumpIn)
 
 /** 这张牌打出后，要不要和一个人换手牌 */
 export function swapRule(card: Card, options: UnoOptions): 'must' | 'may' | null {

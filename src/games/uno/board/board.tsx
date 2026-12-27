@@ -1,10 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { Countdown } from '../../../client/ui/countdown.tsx'
 import type { BoardProps } from '../../../engine/turn.ts'
-import type { Card, Color, UnoAction, UnoView, UnoVisibleEvent } from '../rules.ts'
+import type { Card, CardBack, Color, UnoAction, UnoView, UnoVisibleEvent } from '../rules.ts'
 import { CardFace } from './card.tsx'
 import { canToggle, nextStep, otherMode, type Selection, select, stepStatus, toggle } from './selection.ts'
-import { COLOR_NAMES, COLOR_ORDER, cardName, describe, othersInOrder, penaltyStatus, sortHand } from './text.ts'
+import {
+  COLOR_NAMES,
+  cardName,
+  colorsOf,
+  describe,
+  othersInOrder,
+  penaltyAmount,
+  penaltyStatus,
+  SIDE_NAMES,
+  sortHand,
+} from './text.ts'
 import './board.css'
 
 type Props = BoardProps<UnoView, UnoAction, UnoVisibleEvent>
@@ -62,6 +72,8 @@ export default function UnoBoard({ view, events, seats, mySeat, pending, serverN
   }
   const switchTo = selection && otherMode(view, selection)
   const others = othersInOrder(seats.length, mySeat)
+  const thisSide = view.side === 'dark' ? 'uno-dark' : ''
+  const otherSide = view.side === 'light' ? 'uno-dark' : ''
   // 没选过，或者那个人已经没牌了，就看下一个还有牌的人
   const peek = watched !== null && view.handCounts[watched] ? watched : others.find((seat) => view.handCounts[seat])
 
@@ -75,14 +87,20 @@ export default function UnoBoard({ view, events, seats, mySeat, pending, serverN
             seat={seat}
             info={seats[seat]}
             onPick={selection && step?.kind === 'target' && !pending ? () => proceed(selection, seat) : undefined}
-            onPeek={view.openHands ? () => setWatched(seat) : undefined}
+            onPeek={view.openHands || view.backs ? () => setWatched(seat) : undefined}
           />
         ))}
       </ul>
 
-      <div className="uno-table">
+      <div className={`uno-table${view.side === 'dark' ? ' is-dark-side' : ''}`}>
         <div className="uno-pile">
-          <span className="uno-back" aria-hidden="true" />
+          {view.drawPileBack ? (
+            <span className={`uno-pile-top ${otherSide}`} title="牌堆顶朝外的一面">
+              <CardFace card={view.drawPileBack} />
+            </span>
+          ) : (
+            <span className="uno-back" aria-hidden="true" />
+          )}
           <span>剩 {view.drawPileCount} 张</span>
           {view.decks > 1 && <span>共 {view.decks} 副牌</span>}
           {view.options.target > 0 && mySeat !== null && (
@@ -91,13 +109,16 @@ export default function UnoBoard({ view, events, seats, mySeat, pending, serverN
             </span>
           )}
         </div>
-        <CardFace card={view.top} large />
+        <span className={thisSide}>
+          <CardFace card={view.top} large />
+        </span>
         <div className="uno-now">
           {view.color ? (
             <span className={`uno-color is-${view.color}`}>{COLOR_NAMES[view.color]}色</span>
           ) : (
-            <span>待选颜色</span>
+            phase.kind === 'color' && <span>待选颜色</span>
           )}
+          {view.side && <span>{SIDE_NAMES[view.side]}</span>}
           <span>{view.direction === 1 ? '顺序 →' : '← 顺序'}</span>
           {view.deadline !== null && <Countdown until={view.deadline} now={serverNow} />}
         </div>
@@ -166,7 +187,10 @@ export default function UnoBoard({ view, events, seats, mySeat, pending, serverN
             {myTurn && !selection && <TurnButtons view={view} pending={pending} act={act} />}
           </div>
 
-          <ul className={`uno-hand${myTurn ? ' is-my-turn' : ''}`} aria-label={`你的手牌，${hand.length} 张`}>
+          <ul
+            className={`uno-hand ${thisSide}${myTurn ? ' is-my-turn' : ''}`}
+            aria-label={`你的手牌，${hand.length} 张`}
+          >
             {hand.map((card) => {
               const enabled =
                 usable(card.id) ||
@@ -194,19 +218,28 @@ export default function UnoBoard({ view, events, seats, mySeat, pending, serverN
       )}
 
       {/* 放在最下面，换人看时不会移动自己的手牌 */}
-      {view.openHands && peek !== undefined && (
+      {(view.openHands || view.backs) && peek !== undefined && (
         <section className="uno-peek">
-          <h2>{nameOf(peek)}的手牌（点上面的人换着看）</h2>
-          <ul className="uno-hand">
-            {sortHand(view.openHands[peek] ?? []).map((card) => (
-              <li key={card.id}>
-                <CardFace card={card} />
-              </li>
-            ))}
-          </ul>
+          {view.openHands && <h2>{nameOf(peek)}的手牌（点上面的人换着看）</h2>}
+          {view.openHands && <PeekCards className={thisSide} cards={sortHand(view.openHands[peek] ?? [])} />}
+          {view.backs && <h2>{nameOf(peek)}手牌朝外的一面（点上面的人换着看）</h2>}
+          {view.backs && <PeekCards className={otherSide} cards={view.backs[peek] ?? []} />}
         </section>
       )}
     </div>
+  )
+}
+
+function PeekCards({ cards, className }: { cards: CardBack[]; className: string }) {
+  return (
+    <ul className={`uno-hand ${className}`}>
+      {cards.map((card, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 朝外的一面没有编号，同样的牌可以互换
+        <li key={index}>
+          <CardFace card={card} />
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -271,7 +304,7 @@ function Status(props: { view: UnoView; myTurn: boolean; mySeat: number | null; 
   if (mySeat !== null && view.outs.includes(mySeat)) return '你已经出局，等其他人打完'
   if (!myTurn) {
     const jump = view.jumpable.length > 0 ? '。亮着的牌能抢出来' : ''
-    if (phase.kind === 'penalty') return `${nameOf(view.turn)}要被罚 ${phase.count} 张，正在考虑${jump}`
+    if (phase.kind === 'penalty') return `${nameOf(view.turn)}要被罚${penaltyAmount(phase)}，正在考虑${jump}`
     return `轮到${nameOf(view.turn)}${jump}`
   }
   switch (phase.kind) {
@@ -324,16 +357,22 @@ const DRAW_LABELS = { one: '摸一张', five: '摸到能出为止（最多 5 张
 function TurnButtons({ view, pending, act }: { view: UnoView; pending: boolean; act: Props['act'] }) {
   switch (view.phase.kind) {
     case 'color':
-      return <ColorButtons colors={COLOR_ORDER} disabled={pending} onPick={(color) => act({ type: 'color', color })} />
+      return (
+        <ColorButtons
+          colors={colorsOf(view.side)}
+          disabled={pending}
+          onPick={(color) => act({ type: 'color', color })}
+        />
+      )
     case 'penalty':
       return (
         <>
           <button type="button" disabled={pending} onClick={() => act({ type: 'accept' })}>
-            接受，摸 {view.phase.count} 张
+            接受，{penaltyAmount(view.phase)}
           </button>
           {view.phase.canChallenge && (
             <button type="button" disabled={pending} onClick={() => act({ type: 'challenge' })}>
-              质疑，失败摸 {view.phase.count + 2} 张
+              {view.phase.until ? '质疑，失败多摸 2 张' : `质疑，失败摸 ${view.phase.count + 2} 张`}
             </button>
           )}
         </>
@@ -391,6 +430,7 @@ function useLog(events: UnoVisibleEvent[], nameOf: (seat: number) => string, myS
     const exchanged = events.some(
       (event) =>
         event.type === 'handsPassed' ||
+        event.type === 'flipped' ||
         (event.type === 'swapped' && (event.seat === mySeat || event.target === mySeat)),
     )
     setFresh(new Set((exchanged ? hand : mine).map((card) => card.id)))

@@ -144,7 +144,7 @@ describe('跳过、反转挡罚牌', () => {
     expect([s.turn, penaltyOf(s), rules.view(s, 0).phase]).toEqual([
       0,
       4,
-      { kind: 'penalty', by: 1, count: 4, canChallenge: false },
+      { kind: 'penalty', by: 1, count: 4, until: null, canChallenge: false },
     ])
   })
 

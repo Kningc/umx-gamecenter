@@ -1,6 +1,22 @@
 import type { ActResult, Ctx, GameRules, Step } from '../../engine/turn.ts'
 import type { Seat, Viewer } from '../../engine/types.ts'
-import { type Card, COLORS, type Color, cardIds, cardOf, pointsOf } from './cards.ts'
+import {
+  type Card,
+  COLORS,
+  type Color,
+  cardOf,
+  classicIds,
+  DARK_COLORS,
+  FLIP_START,
+  faceRank,
+  flipIds,
+  isPenalty,
+  isPenaltyWild,
+  PENALTY,
+  type PenaltyKind,
+  pointsOf,
+  type Side,
+} from './cards.ts'
 import {
   canKeep,
   hasColor,
@@ -16,7 +32,7 @@ import {
 import { unoMeta } from './meta.ts'
 import { DRAW_LIMIT, decksFor, parseOptions, penaltyWaits, swapRule, type UnoOptions } from './options.ts'
 
-export type { Card, Color } from './cards.ts'
+export type { Card, Color, Side } from './cards.ts'
 export type { UnoOptions } from './options.ts'
 
 // 规则依据和各版本差异的取舍，见 docs/games/uno.md；村规见 docs/games/uno-house-rules.md
@@ -31,8 +47,8 @@ const AWAY_TURN_MS = 5_000
 export type UnoPhase =
   /** 轮到 turn 出牌或摸牌 */
   | { kind: 'turn' }
-  /** 首张翻出万能牌，等 turn 选颜色 */
-  | { kind: 'color' }
+  /** 桌面是没定颜色的万能牌，等 turn 选。passOn 表示选完轮到下家，否则由他接着出 */
+  | { kind: 'color'; passOn?: true }
   /** turn 刚摸到一张能出的牌，选择打出或留下 */
   | { kind: 'drawn'; card: number }
   | PenaltyPhase
@@ -52,13 +68,22 @@ export interface PenaltyPhase {
   kind: 'penalty'
   /** 谁把罚牌推过来的 */
   by: Seat
+  /** 张数；万能抽色时是要摸几轮 */
   count: number
   /** 最近一张罚牌的种类，决定还能叠什么 */
   last: PenaltyKind
   /** 出 +4 的人是否违规；null 表示这次不能质疑 */
   guilty: boolean | null
 }
-type PenaltyKind = 'draw2' | 'wild4'
+
+/** 翻转牌组的正反面。每一局重新随机配对 */
+interface Flip {
+  /** 现在朝上的一面 */
+  side: Side
+  /** 正面编号（减去起点）对应的反面编号，以及反过来 */
+  toDark: number[]
+  toLight: number[]
+}
 
 export interface UnoState {
   options: UnoOptions
@@ -80,6 +105,8 @@ export interface UnoState {
   lost: number[]
   /** 这一局的赢家得到的分 */
   winnerPoints: number
+  /** 只有翻转牌组才有。手牌、牌堆里存的都是朝上那一面的编号 */
+  flip: Flip | null
   /** 末尾是牌堆顶 */
   drawPile: number[]
   /** 末尾是最上面那张 */
@@ -123,7 +150,7 @@ interface PlayDetails {
   target?: Seat
 }
 
-export type DrawReason = 'turn' | 'draw2' | 'wild4' | 'challenge' | 'uno' | 'start'
+export type DrawReason = 'turn' | PenaltyKind | 'challenge' | 'uno' | 'start'
 
 type PublicEvent =
   | { type: 'roundStarted'; round: number; top: Card }
@@ -134,6 +161,9 @@ type PublicEvent =
   | { type: 'colorChosen'; seat: Seat; color: Color }
   | { type: 'skipped'; seat: Seat }
   | { type: 'reversed' }
+  | { type: 'skippedAll'; seat: Seat }
+  /** 全部翻面，top 是新的桌面牌 */
+  | { type: 'flipped'; side: Side; top: Card }
   | { type: 'reshuffled' }
   | { type: 'uno'; seat: Seat }
   | { type: 'caught'; seat: Seat; by: Seat }
@@ -157,6 +187,9 @@ export type UnoEvent =
 export type UnoVisibleEvent =
   PublicEvent | { type: 'drew'; seat: Seat; reason: DrawReason; count: number; cards: Card[] | null }
 
+/** 没有编号，否则能认出是哪张牌，等于看到了另一面 */
+export type CardBack = Omit<Card, 'id'>
+
 export interface UnoView {
   options: UnoOptions
   decks: number
@@ -171,6 +204,11 @@ export interface UnoView {
   done: Seat[]
   /** 出局和淘汰的人 */
   outs: Seat[]
+  /** 翻转牌组现在朝上的一面；经典牌组为 null */
+  side: Side | null
+  /** 翻转牌组里，对手手牌和牌堆顶朝外的那一面，不带编号。自己的看不到，所以是空的 */
+  backs: CardBack[][] | null
+  drawPileBack: CardBack | null
   drawPileCount: number
   top: Card
   color: Color | null
@@ -180,7 +218,8 @@ export interface UnoView {
     | { kind: 'turn' | 'color' }
     /** 只有本人知道摸到的是哪张 */
     | { kind: 'drawn'; card: number | null }
-    | { kind: 'penalty'; by: Seat; count: number; canChallenge: boolean }
+    /** until 表示不按张数，摸到这种颜色为止；这时 count 是要摸几轮 */
+    | { kind: 'penalty'; by: Seat; count: number; until: Color | null; canChallenge: boolean }
     | RoundOver
   /** 现在能打出的牌的编号 */
   playable: number[]
@@ -277,6 +316,27 @@ function takeCards(s: UnoState, seat: Seat, count: number, ...rest: DrawArgs): n
   }
   return cards
 }
+
+/** 摸完罚牌，extra 是质疑失败多摸的。draw 是 drawCards 时，不会因此出局 */
+function drawPenalty(
+  s: UnoState,
+  seat: Seat,
+  { count, last }: Pick<PenaltyPhase, 'count' | 'last'>,
+  extra: number,
+  draw: typeof takeCards,
+  reason: DrawReason,
+  events: Events,
+  ctx: Ctx,
+): void {
+  if (last !== 'wildColor') {
+    draw(s, seat, count + extra, reason, events, ctx)
+    return
+  }
+  const { color } = s
+  const found = (id: number) => cardOf(id).color === color
+  for (let i = 0; i < count && inPlay(s, seat); i++) draw(s, seat, Number.POSITIVE_INFINITY, reason, events, ctx, found)
+  if (extra > 0 && inPlay(s, seat)) draw(s, seat, extra, reason, events, ctx)
+}
 type DrawArgs = [reason: DrawReason, events: Events, ctx: Ctx, until?: (id: number) => boolean]
 
 /** 手牌洗回牌堆，不公开内容 */
@@ -294,8 +354,37 @@ function skipOver(s: UnoState, seat: Seat, events: Events, ctx: Ctx): void {
 
 // ---- 一局的开始和结束 ----
 
+/** 随机决定每张牌的反面是什么。官方的配对没有公开；随机还能避免从反面推算出正面 */
+function pairSides(decks: number, ctx: Ctx): Flip {
+  const toDark = ctx.rng.shuffle(flipIds('dark', decks))
+  const toLight: number[] = Array(toDark.length).fill(0)
+  toDark.forEach((dark, index) => {
+    toLight[dark - FLIP_START.dark] = FLIP_START.light + index
+  })
+  return { side: 'light', toDark, toLight }
+}
+
+const backOf = ({ toDark, toLight }: Flip, id: number): number =>
+  id >= FLIP_START.dark ? toLight[id - FLIP_START.dark]! : toDark[id - FLIP_START.light]!
+
+/** 现在能选的颜色 */
+const palette = (s: UnoState): readonly Color[] => (s.flip?.side === 'dark' ? DARK_COLORS : COLORS)
+
+/** 手牌和两个牌堆都翻过来。牌堆整个倒过来，所以最底下那张的反面成了新的桌面牌，它不生效 */
+function flipEverything(s: UnoState, flip: Flip, events: Events): void {
+  const turnOver = (ids: number[]) => ids.map((id) => backOf(flip, id))
+  s.hands = s.hands.map(turnOver)
+  s.drawPile = turnOver(s.drawPile).reverse()
+  s.discard = turnOver(s.discard).reverse()
+  flip.side = flip.side === 'light' ? 'dark' : 'light'
+  const top = topCard(s)
+  s.color = top.color
+  events.push({ type: 'flipped', side: flip.side, top })
+}
+
 function startRound(s: UnoState, events: Events, ctx: Ctx): void {
-  let pile = ctx.rng.shuffle(cardIds(s.decks))
+  s.flip = s.options.deck === 'flip' ? pairSides(s.decks, ctx) : null
+  let pile = ctx.rng.shuffle(s.flip ? flipIds('light', s.decks) : classicIds(s.decks))
   s.done = []
   s.outs = []
   s.lost = s.left.map(() => 0)
@@ -303,7 +392,8 @@ function startRound(s: UnoState, events: Events, ctx: Ctx): void {
   s.hands = s.left.map((_, seat) => (isMember(s, seat) ? pile.splice(-s.options.handSize) : []))
   // 首张不能是 +4，放回去重洗；也可以约定只要数字牌
   const { firstCard } = s.options
-  const unfit = ({ kind }: Card['face']) => kind === 'wild4' || (firstCard === 'number' && kind !== 'number')
+  const unfit = ({ kind }: Card['face']) =>
+    isPenaltyWild(kind) || kind === 'flip' || (firstCard === 'number' && kind !== 'number')
   while (unfit(cardOf(pile.at(-1)!).face)) pile = ctx.rng.shuffle(pile)
   const top = cardOf(pile.pop()!)
   s.drawPile = pile
@@ -327,8 +417,9 @@ function startRound(s: UnoState, events: Events, ctx: Ctx): void {
     case 'skip':
       skipOver(s, first, events, ctx)
       return
+    case 'draw1':
     case 'draw2':
-      drawCards(s, first, 2, 'start', events, ctx)
+      drawCards(s, first, PENALTY[top.face.kind], 'start', events, ctx)
       skipOver(s, first, events, ctx)
       return
     case 'reverse':
@@ -433,8 +524,6 @@ function settle(s: UnoState, events: Events, ctx: Ctx): void {
 
 // ---- 回合内的动作 ----
 
-const PENALTY: Partial<Record<Card['face']['kind'], number>> = { draw2: 2, wild4: 4 }
-
 interface Play {
   /** 最后一张是新的桌面牌 */
   cards: Card[]
@@ -477,23 +566,26 @@ function playCards(s: UnoState, seat: Seat, play: Play, events: Events, ctx: Ctx
     events.push({ type: 'reversed' })
   }
 
-  const own = (PENALTY[face.kind] ?? 0) * n
+  if (face.kind === 'flip' && n % 2 === 1 && s.flip) flipEverything(s, s.flip, events)
+
+  const own = isPenalty(face.kind) ? PENALTY[face.kind] * n : 0
   // 抢出罚牌时，不能叠加就让前一张失效，只算新的这张
-  const carried = pending && !(jumped && own > 0 && s.options.stack === 'none') ? pending : null
+  const stacks = s.options.stack !== 'none' && face.kind !== 'wildColor'
+  const carried = pending && !(jumped && own > 0 && !stacks) ? pending : null
   const count = own + (carried?.count ?? 0)
   if (count > 0) {
     const last = own > 0 ? (face.kind as PenaltyKind) : carried!.last
     const target = penaltyTarget(s, seat, face.kind === 'skip' ? n : 1)
     if (over) {
       // 最后一张带罚牌时，下家照样要摸，算进分数；这一局已经结束，不会因此出局
-      drawCards(s, target, count, last, events, ctx)
+      drawPenalty(s, target, { count, last }, 0, drawCards, last, events, ctx)
       finish(s, seat, events)
       return endRound(s, events, ctx)
     }
     if (won) finish(s, seat, events)
     if (carried) events.push({ type: 'penaltyPassed', seat: target, count })
     // 只有主动打出的第一张 +4 能质疑；只看颜色，手里有同数字或同符号的其他颜色不算违规
-    const canChallenge = face.kind === 'wild4' && !won && !pending && !jumped && s.options.wild4 === 'challenge'
+    const canChallenge = isPenaltyWild(face.kind) && !won && !pending && !jumped && s.options.wild4 === 'challenge'
     const guilty = canChallenge ? hasColor(s, seat, previousColor) : null
     return facePenalty(s, target, { kind: 'penalty', by: seat, count, last, guilty }, events, ctx)
   }
@@ -507,7 +599,15 @@ function playCards(s: UnoState, seat: Seat, play: Play, events: Events, ctx: Ctx
     events.push({ type: 'skipped', seat: next })
     next = nextSeat(s, next)
   }
-  setTurn(s, next, { kind: 'turn' }, ctx)
+  if (face.kind === 'skipAll') {
+    events.push({ type: 'skippedAll', seat })
+    // 自己再出一张；已经出完的话，还是轮到下家
+    if (!won) next = seat
+  }
+  if (s.color !== null) return setTurn(s, next, { kind: 'turn' }, ctx)
+  // 翻面后桌面是万能牌：由翻面的人选颜色，再轮到下家；他已经出完的话，由下家选
+  if (won) setTurn(s, next, { kind: 'color' }, ctx)
+  else setTurn(s, seat, { kind: 'color', passOn: true }, ctx)
 }
 
 /** 罚牌往后推 steps 家。绕回自己时再推一家，不会罚到推的人 */
@@ -545,20 +645,24 @@ function checkUno(s: UnoState, seats: Seat[], called: Seat | null, events: Event
 /** 轮到 seat 面对罚牌。规则上没有别的选择时，直接摸 */
 function facePenalty(s: UnoState, seat: Seat, phase: PenaltyPhase, events: Events, ctx: Ctx): void {
   setTurn(s, seat, phase, ctx)
-  if (phase.guilty === null && !penaltyWaits(s.options, topCard(s)))
-    takePenalty(s, phase.count, phase.last, events, ctx)
+  if (phase.guilty === null && !penaltyWaits(s.options, phase.last, topCard(s))) takePenalty(s, phase, events, ctx)
 }
 
-/** 轮到的人摸走罚牌。timedOut 表示他没在操作，不再给他出牌的机会 */
+function chooseColor(s: UnoState, color: Color, passOn: boolean, events: Events, ctx: Ctx): void {
+  s.color = color
+  events.push({ type: 'colorChosen', seat: s.turn, color })
+  setTurn(s, passOn ? nextSeat(s, s.turn) : s.turn, { kind: 'turn' }, ctx)
+}
+
+/** 轮到的人摸走罚牌。timedOut 表示他没在操作，不再给他出牌的机会；extra 是质疑失败多摸的 */
 function takePenalty(
   s: UnoState,
-  count: number,
-  reason: DrawReason,
+  phase: PenaltyPhase,
   events: Events,
   ctx: Ctx,
-  { timedOut = false } = {},
+  { timedOut = false, extra = 0 } = {},
 ): void {
-  takeCards(s, s.turn, count, reason, events, ctx)
+  drawPenalty(s, s.turn, phase, extra, takeCards, extra > 0 ? 'challenge' : phase.last, events, ctx)
   if (!inPlay(s, s.turn)) return
   if (s.options.playAfterPenalty && !timedOut) setTurn(s, s.turn, { kind: 'turn' }, ctx)
   else skipOver(s, s.turn, events, ctx)
@@ -574,10 +678,10 @@ function resolveChallenge(s: UnoState, phase: PenaltyPhase & { guilty: boolean }
   const seat = s.turn
   events.push({ type: 'challenged', seat, target: phase.by, guilty: phase.guilty })
   if (phase.guilty) {
-    takeCards(s, phase.by, phase.count, 'challenge', events, ctx)
+    drawPenalty(s, phase.by, phase, 0, takeCards, 'challenge', events, ctx)
     setTurn(s, seat, { kind: 'turn' }, ctx)
   } else {
-    takePenalty(s, phase.count + CHALLENGE_EXTRA, 'challenge', events, ctx)
+    takePenalty(s, phase, events, ctx, { extra: CHALLENGE_EXTRA })
   }
 }
 
@@ -596,6 +700,7 @@ function finishPlay(
   const chosen = cards.find((card) => card.color !== null && card.color === action.color) ?? lead
   const color = chosen.color ?? action.color
   if (!color) return 'color_required'
+  if (!palette(s).includes(color)) return 'bad_color'
 
   // 出完就赢了，不用换牌
   const run = cards.length > 1 && isRun(s, seat, ids)
@@ -630,15 +735,14 @@ function turnAction(s: UnoState, action: UnoAction, events: Events, ctx: Ctx): s
   switch (action.type) {
     case 'color':
       if (phase.kind !== 'color') return 'bad_phase'
-      s.color = action.color
-      events.push({ type: 'colorChosen', seat, color: action.color })
-      setTurn(s, seat, { kind: 'turn' }, ctx)
+      if (!palette(s).includes(action.color)) return 'bad_color'
+      chooseColor(s, action.color, phase.passOn === true, events, ctx)
       return null
 
     case 'accept':
       if (phase.kind !== 'penalty') return 'bad_phase'
       s.exposed = []
-      takePenalty(s, phase.count, phase.last, events, ctx)
+      takePenalty(s, phase, events, ctx)
       return null
 
     case 'challenge': {
@@ -695,11 +799,11 @@ function change(state: UnoState, edit: (s: UnoState, events: Events) => void): S
 }
 
 const isIndex = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0
-const isColor = (value: unknown): value is Color => COLORS.includes(value as Color)
+const isColor = (value: unknown): value is Color => [...COLORS, ...DARK_COLORS].includes(value as Color)
 
 export const unoRules: GameRules<UnoState, UnoAction, UnoView, UnoOptions, UnoEvent, UnoVisibleEvent> = {
   id: unoMeta.id,
-  stateVersion: 4,
+  stateVersion: 5,
   seats: unoMeta.seats,
 
   parseOptions,
@@ -757,6 +861,7 @@ export const unoRules: GameRules<UnoState, UnoAction, UnoView, UnoOptions, UnoEv
       outs: [],
       lost: zeros(),
       winnerPoints: 0,
+      flip: null,
       drawPile: [],
       discard: [],
       color: null,
@@ -832,8 +937,9 @@ export const unoRules: GameRules<UnoState, UnoAction, UnoView, UnoOptions, UnoEv
         setTurn(s, nextSeat(s, seat), s.phase.kind === 'color' ? { kind: 'color' } : { kind: 'turn' }, ctx)
       } else if (s.phase.kind === 'penalty' && s.phase.by === seat) {
         // 出牌的人走了，没法再质疑；也没有别的选择时，按接受处理
-        s.phase = { ...s.phase, guilty: null }
-        if (!penaltyWaits(s.options, topCard(s))) takePenalty(s, s.phase.count, s.phase.last, events, ctx)
+        const phase = { ...s.phase, guilty: null }
+        s.phase = phase
+        if (!penaltyWaits(s.options, phase.last, topCard(s))) takePenalty(s, phase, events, ctx)
         settle(s, events, ctx)
       }
     })
@@ -859,12 +965,10 @@ export const unoRules: GameRules<UnoState, UnoAction, UnoView, UnoOptions, UnoEv
       }
       s.exposed = []
       if (s.phase.kind === 'color') {
-        const color = COLORS[ctx.rng.int(COLORS.length)]!
-        s.color = color
-        events.push({ type: 'colorChosen', seat, color })
-        setTurn(s, seat, { kind: 'turn' }, ctx)
+        const colors = palette(s)
+        chooseColor(s, colors[ctx.rng.int(colors.length)]!, s.phase.passOn === true, events, ctx)
       } else if (s.phase.kind === 'penalty') {
-        takePenalty(s, s.phase.count, s.phase.last, events, ctx, { timedOut: true })
+        takePenalty(s, s.phase, events, ctx, { timedOut: true })
       } else if (s.phase.kind === 'drawn') {
         endTurnWithoutPlay(s, 1, events, ctx)
       } else {
@@ -905,6 +1009,16 @@ function viewOf(state: UnoState, viewer: Viewer): UnoView {
   if (myTurn && (phase.kind === 'turn' || phase.kind === 'penalty')) playable = playableCards(state, state.turn)
   else if (myTurn && phase.kind === 'drawn') playable = [phase.card]
 
+  const { flip } = state
+  // 按牌面排，不按手牌的先后，免得从顺序看出是哪张
+  const backs = (list: number[]): CardBack[] =>
+    flip
+      ? list
+          .map((id) => backOf(flip, id))
+          .sort((a, b) => faceRank(a) - faceRank(b))
+          .map((id) => ({ color: cardOf(id).color, face: cardOf(id).face }))
+      : []
+
   const canPlay = viewer !== 'spectator' && !state.result && inPlay(state, viewer)
   const jumpable = canPlay ? jumpableCards(state, viewer).filter((id) => !playable.includes(id)) : []
   const partners: UnoView['partners'] = {}
@@ -925,7 +1039,14 @@ function viewOf(state: UnoState, viewer: Viewer): UnoView {
   if (phase.kind === 'drawn') visiblePhase = { kind: 'drawn', card: viewer === state.turn ? phase.card : null }
   // guilty 只有服务器知道，质疑之后才揭晓
   else if (phase.kind === 'penalty')
-    visiblePhase = { kind: 'penalty', by: phase.by, count: phase.count, canChallenge: phase.guilty !== null }
+    visiblePhase = {
+      kind: 'penalty',
+      by: phase.by,
+      count: phase.count,
+      until: phase.last === 'wildColor' ? state.color : null,
+      canChallenge: phase.guilty !== null,
+    }
+  else if (phase.kind === 'color') visiblePhase = { kind: 'color' }
   else visiblePhase = phase
 
   return {
@@ -938,6 +1059,9 @@ function viewOf(state: UnoState, viewer: Viewer): UnoView {
     openHands: options.openHands ? state.hands.map((cards) => cards.map(cardOf)) : null,
     done: state.done,
     outs: seatsWhere(state, (seat) => state.outs.includes(seat) || state.knocked[seat] === true),
+    side: flip?.side ?? null,
+    backs: flip ? state.hands.map((cards, seat) => (seat === viewer ? [] : backs(cards))) : null,
+    drawPileBack: backs(state.drawPile.slice(-1))[0] ?? null,
     drawPileCount: state.drawPile.length,
     top: topCard(state),
     color: state.color,

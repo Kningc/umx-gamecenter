@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import { DECK } from '../cards.ts'
+import { DECK, FLIP_DECK } from '../cards.ts'
 import type { Card, UnoVisibleEvent } from '../rules.ts'
-import { cardName, describe, othersInOrder, penaltyStatus, sortHand } from './text.ts'
+import { cardName, describe, othersInOrder, penaltyAmount, penaltyStatus, sortHand } from './text.ts'
 
 const find = (name: string): Card => DECK.find((card) => cardName(card) === name)!
 const nameOf = (seat: number) => ['甲', '乙', '丙'][seat]!
@@ -36,7 +36,9 @@ it.each<[UnoVisibleEvent, string]>([
   [{ type: 'drew', seat: 1, reason: 'turn', count: 1, cards: [find('绿 7')] }, '乙摸了 1 张：绿 7'],
   [{ type: 'caught', seat: 0, by: 2 }, '丙抓到甲没喊 UNO'],
   [{ type: 'challenged', seat: 1, target: 0, guilty: false }, '乙质疑失败'],
-  [{ type: 'penaltyPassed', seat: 2, count: 6 }, '罚牌共 6 张，轮到丙'],
+  [{ type: 'penaltyPassed', seat: 2, count: 6 }, '罚牌轮到丙，共 6 张'],
+  [{ type: 'flipped', side: 'dark', top: FLIP_DECK.dark[0]! }, '翻到反面，桌面是粉 1'],
+  [{ type: 'skippedAll', seat: 0 }, '其他人都被跳过，甲再出一张'],
   [{ type: 'roundOver', winner: 2, points: 87 }, '丙赢了这一局，得 87 分'],
   [{ type: 'roundOver', winner: 2, points: null }, '丙赢了这一局'],
   [{ type: 'finished', seat: 1, place: 2 }, '乙出完了，第 2 名'],
@@ -46,8 +48,23 @@ it.each<[UnoVisibleEvent, string]>([
 })
 
 it('被罚时只说真正能做的选择', () => {
-  const phase = { kind: 'penalty', by: 0, count: 6, canChallenge: false } as const
-  expect(penaltyStatus(phase, false, '甲')).toBe('甲罚你 6 张')
-  expect(penaltyStatus(phase, true, '甲')).toBe('甲罚你 6 张，亮着的牌能挡')
-  expect(penaltyStatus({ ...phase, count: 4, canChallenge: true }, false, '甲')).toBe('甲罚你 4 张。觉得对方违规就质疑')
+  const phase = { count: 6, until: null, canChallenge: false } as const
+  expect(penaltyStatus(phase, false, '甲')).toBe('甲罚你摸 6 张')
+  expect(penaltyStatus(phase, true, '甲')).toBe('甲罚你摸 6 张，亮着的牌能挡')
+  expect(penaltyStatus({ ...phase, count: 4, canChallenge: true }, false, '甲')).toBe(
+    '甲罚你摸 4 张。觉得对方违规就质疑',
+  )
+})
+
+it('翻转牌组：每一面的牌名都不同，也能按颜色排', () => {
+  for (const deck of [FLIP_DECK.light, FLIP_DECK.dark]) expect(new Set(deck.map(cardName)).size).toBe(4 * 13 + 2)
+  const dark = ['万能抽色', '紫 1', '粉 +5', '粉 9', '粉 全员跳过', '万能牌'].map(
+    (name) => FLIP_DECK.dark.find((card) => cardName(card) === name)!,
+  )
+  expect(sortHand(dark).map(cardName)).toEqual(['粉 9', '粉 +5', '粉 全员跳过', '紫 1', '万能牌', '万能抽色'])
+})
+
+it('万能抽色说的是摸到哪种颜色为止', () => {
+  expect(penaltyAmount({ count: 1, until: 'teal' })).toBe('摸到青色为止')
+  expect(penaltyAmount({ count: 2, until: 'teal' })).toBe('摸到 2 张青色为止')
 })

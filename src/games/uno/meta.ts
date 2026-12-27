@@ -62,6 +62,12 @@ export const unoMeta: GameMeta = {
       tagline: '有人出完后其他人接着打，排出名次，适合 5 人以上',
       options: { decks: 2, stack: 'up', deflect: 'both', jumpIn: 'colored', zero: 'pass', playOn: true },
     },
+    {
+      id: 'flip',
+      name: '翻转',
+      tagline: '每张牌有正反两面，打出“翻转”全部翻面。反面罚得很重',
+      options: { deck: 'flip' },
+    },
   ],
   options: [
     {
@@ -97,10 +103,32 @@ export const unoMeta: GameMeta = {
       default: 30,
     },
     {
+      key: 'deck',
+      group: '牌组',
+      label: '用哪种牌',
+      help: '翻转牌组有正反两面，对手能看到你手牌的另一面。正面有 +1 和万能 +2，反面有 +5、全员跳过和万能抽色',
+      choices: [
+        { value: 'classic', label: '经典' },
+        { value: 'flip', label: '翻转（正反两面）' },
+      ],
+      default: 'classic',
+    },
+    {
+      key: 'decks',
+      group: '牌组',
+      label: '用几副牌',
+      help: '一副不够发时，自动用两副',
+      choices: [
+        { value: 1, label: '1 副' },
+        { value: 2, label: '2 副' },
+      ],
+      default: 1,
+    },
+    {
       key: 'stack',
       group: '罚牌',
       label: '叠加',
-      help: '被罚时再出一张罚牌，张数累加给下一家，接不住的人全摸',
+      help: '被罚时再出一张罚牌，张数累加给下一家，接不住的人全摸。翻转牌组里，+1 相当于 +2，万能 +2 相当于 +4；+5 只能叠 +5，万能抽色不能叠',
       choices: [
         { value: 'none', label: '不能叠' },
         { value: 'same', label: '只能叠同一种' },
@@ -126,7 +154,7 @@ export const unoMeta: GameMeta = {
       key: 'wild4',
       group: '罚牌',
       label: '+4 的限制',
-      help: '手里还有当前颜色的牌时，能不能出 +4',
+      help: '手里还有当前颜色的牌时，能不能出 +4。万能 +2 和万能抽色也一样',
       choices: [
         { value: 'challenge', label: '不该出，下家可以质疑' },
         { value: 'free', label: '随便出，不能质疑' },
@@ -227,6 +255,7 @@ export const unoMeta: GameMeta = {
       key: 'zero',
       group: '换手牌',
       label: '出 0',
+      help: '翻转牌组没有 0，不起作用',
       choices: [
         { value: 'none', label: '没有效果' },
         { value: 'pass', label: '所有人把手牌传给下家' },
@@ -293,17 +322,6 @@ export const unoMeta: GameMeta = {
       default: 7,
     },
     {
-      key: 'decks',
-      group: '开局和其他',
-      label: '用几副牌',
-      help: '一副不够发时，自动用两副',
-      choices: [
-        { value: 1, label: '1 副' },
-        { value: 2, label: '2 副' },
-      ],
-      default: 1,
-    },
-    {
       key: 'firstCard',
       group: '开局和其他',
       label: '第一张翻出功能牌',
@@ -345,6 +363,7 @@ export const unoMeta: GameMeta = {
     wild4_not_allowed: '手里还有当前颜色的牌，不能出 +4',
     last_card_not_allowed: '最后一张不能是这种牌',
     must_play: '有能出的牌，必须出',
+    bad_color: '现在没有这种颜色，换一种',
     cannot_challenge: '现在不能质疑',
     cannot_jump: '晚了一步，抢不到了',
     not_together: '这几张不能一起出',
