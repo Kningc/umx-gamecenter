@@ -2,13 +2,19 @@ import { testGameContract } from '../../engine/testkit.ts'
 import { unoRules as rules } from './rules.ts'
 import { hiddenVariants, invariant, randomCombos, randomPlayer } from './testkit.ts'
 
-// 接着 combos-1.test.ts 的后一半，再加一个计分赛制
+// 接着 combos-1.test.ts，再加上计分赛制
 
-for (const [i, combo] of randomCombos(16).slice(8).entries())
+const scoring = { target: 200, scoring: 'penalty' }
+for (const [i, combo] of randomCombos(18).slice(6, 12).entries()) {
+  const seats = i === 0 ? [2, 10] : [2, 6]
+  const options = i === 0 ? { ...combo, ...scoring } : combo
   testGameContract(rules, {
     pick: randomPlayer,
     hiddenVariants,
     invariant,
     games: 3,
-    options: i === 0 ? { ...combo, target: 200 } : combo,
+    maxSteps: 300_000,
+    seats,
+    options,
   })
+}

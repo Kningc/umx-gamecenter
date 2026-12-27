@@ -1,5 +1,13 @@
 import type { RoomCommand, RoomView } from '../../protocol/messages.ts'
-import { changedRules, currentPreset, type Meta, optionValue, presetOptions, ruleGroups } from '../options.ts'
+import {
+  changedRules,
+  currentPreset,
+  type Meta,
+  optionValue,
+  plainFields,
+  presetOptions,
+  ruleGroups,
+} from '../options.ts'
 
 type Values = RoomView['options']
 
@@ -18,25 +26,24 @@ export function RoomOptions(props: {
 
   return (
     <>
-      {meta.options
-        .filter((field) => !field.group)
-        .map((field) => (
-          <fieldset key={field.key} className="field" disabled={!isHost}>
-            <legend>{field.label}</legend>
-            <div className="choices">
-              {field.choices.map((choice) => (
-                <button
-                  type="button"
-                  key={String(choice.value)}
-                  aria-pressed={optionValue(field, options) === choice.value}
-                  onClick={() => configure({ [field.key]: choice.value })}
-                >
-                  {choice.label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-        ))}
+      {plainFields(meta, options).map((field) => (
+        <fieldset key={field.key} className="field" disabled={!isHost}>
+          <legend>{field.label}</legend>
+          <div className="choices">
+            {field.choices.map((choice) => (
+              <button
+                type="button"
+                key={String(choice.value)}
+                aria-pressed={optionValue(field, options) === choice.value}
+                onClick={() => configure({ [field.key]: choice.value })}
+              >
+                {choice.label}
+              </button>
+            ))}
+          </div>
+          {field.help && <p className="muted">{field.help}</p>}
+        </fieldset>
+      ))}
 
       {meta.presets && (
         <fieldset className="field" disabled={!isHost}>

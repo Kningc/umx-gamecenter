@@ -3,6 +3,7 @@ import { Countdown } from '../../../client/ui/countdown.tsx'
 import type { BoardProps } from '../../../engine/turn.ts'
 import type { Card, Color, UnoAction, UnoView, UnoVisibleEvent } from '../rules.ts'
 import { CardFace } from './card.tsx'
+import { canToggle, nextStep, otherMode, type Selection, select, stepStatus, toggle } from './selection.ts'
 import { COLOR_NAMES, COLOR_ORDER, cardName, describe, othersInOrder, penaltyStatus, sortHand } from './text.ts'
 import './board.css'
 
@@ -10,23 +11,16 @@ type Props = BoardProps<UnoView, UnoAction, UnoVisibleEvent>
 
 const LOG_LINES = 3
 
-/** 点了牌但还没打出：正在挑一起出的牌、选颜色，或者选和谁换手牌 */
-interface Selection {
-  /** 第一张是点的那张，它必须接得上 */
-  cards: number[]
-  /** 选好了要一起出哪几张 */
-  confirmed?: boolean
-  color?: Color
-}
-
 export default function UnoBoard({ view, events, seats, mySeat, pending, serverNow, act }: Props) {
   const [chosen, setChosen] = useState<Selection | null>(null)
   /** 出倒数第二张之前先按下“喊 UNO” */
   const [callUno, setCallUno] = useState(false)
+  /** 明牌时正在看谁的手牌 */
+  const [watched, setWatched] = useState<number | null>(null)
   const nameOf = (seat: number) => (seat === mySeat ? '你' : (seats[seat]?.nickname ?? '有人'))
   const { lines, fresh } = useLog(events, nameOf, mySeat, view.hand)
 
-  const playing = mySeat !== null && !seats[mySeat]?.left
+  const playing = mySeat !== null && view.handCounts[mySeat] != null
   const { phase } = view
   const myTurn = mySeat !== null && view.turn === mySeat && view.deadline !== null && phase.kind !== 'roundOver'
   const hand = sortHand(view.hand)
@@ -62,26 +56,26 @@ export default function UnoBoard({ view, events, seats, mySeat, pending, serverN
     })
   }
   const pick = (id: number) => {
-    const partners = selection ? (view.partners[selection.cards[0]!] ?? []) : []
-    if (selection && !selection.confirmed && partners.includes(id)) {
-      const { cards } = selection
-      return setChosen({ cards: cards.includes(id) ? cards.filter((c) => c !== id) : [...cards, id] })
-    }
+    if (selection && canToggle(view, selection, id)) return setChosen(toggle(view, selection, id))
     if (selection?.cards[0] === id) return setChosen(null)
-    // 默认全部一起出，再点一下可以留下某张
-    proceed({ cards: [id, ...(view.partners[id] ?? [])] })
+    proceed(select(view, id))
   }
+  const switchTo = selection && otherMode(view, selection)
+  const others = othersInOrder(seats.length, mySeat)
+  // 没选过，或者那个人已经没牌了，就看下一个还有牌的人
+  const peek = watched !== null && view.handCounts[watched] ? watched : others.find((seat) => view.handCounts[seat])
 
   return (
     <div className="uno">
       <ul className="uno-players">
-        {othersInOrder(seats.length, mySeat).map((seat) => (
+        {others.map((seat) => (
           <PlayerChip
             key={seat}
             view={view}
             seat={seat}
             info={seats[seat]}
             onPick={selection && step?.kind === 'target' && !pending ? () => proceed(selection, seat) : undefined}
+            onPeek={view.openHands ? () => setWatched(seat) : undefined}
           />
         ))}
       </ul>
@@ -120,7 +114,11 @@ export default function UnoBoard({ view, events, seats, mySeat, pending, serverN
       </div>
 
       <p className={`uno-status${myTurn || step ? ' is-mine' : ''}`}>
-        {selection && step ? stepStatus(view, selection, step) : <Status view={view} myTurn={myTurn} nameOf={nameOf} />}
+        {selection && step ? (
+          stepStatus(view, selection, step)
+        ) : (
+          <Status view={view} myTurn={myTurn} mySeat={mySeat} nameOf={nameOf} />
+        )}
       </p>
 
       {playing && (
@@ -155,6 +153,11 @@ export default function UnoBoard({ view, events, seats, mySeat, pending, serverN
                     不换，直接出
                   </button>
                 )}
+                {switchTo && (
+                  <button type="button" onClick={() => setChosen(select(view, selection.cards[0]!, switchTo))}>
+                    {switchTo === 'run' ? '改出顺子' : '改出同数字'}
+                  </button>
+                )}
                 <button type="button" onClick={() => setChosen(null)}>
                   取消
                 </button>
@@ -166,7 +169,9 @@ export default function UnoBoard({ view, events, seats, mySeat, pending, serverN
           <ul className={`uno-hand${myTurn ? ' is-my-turn' : ''}`} aria-label={`你的手牌，${hand.length} 张`}>
             {hand.map((card) => {
               const enabled =
-                usable(card.id) || (selection?.cards.includes(card.id) ?? false) || isPartner(view, selection, card.id)
+                usable(card.id) ||
+                (selection?.cards.includes(card.id) ?? false) ||
+                (selection !== null && canToggle(view, selection, card.id))
               const picked = selection?.cards.includes(card.id) ?? false
               const state = `${enabled ? ' is-playable' : ''}${picked ? ' is-chosen' : ''}${fresh.has(card.id) ? ' is-fresh' : ''}`
               return (
@@ -187,6 +192,20 @@ export default function UnoBoard({ view, events, seats, mySeat, pending, serverN
           </ul>
         </>
       )}
+
+      {/* 放在最下面，换人看时不会移动自己的手牌 */}
+      {view.openHands && peek !== undefined && (
+        <section className="uno-peek">
+          <h2>{nameOf(peek)}的手牌（点上面的人换着看）</h2>
+          <ul className="uno-hand">
+            {sortHand(view.openHands[peek] ?? []).map((card) => (
+              <li key={card.id}>
+                <CardFace card={card} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }
@@ -194,53 +213,21 @@ export default function UnoBoard({ view, events, seats, mySeat, pending, serverN
 /** 选“不换”时代替座位号 */
 const NO_SWAP = -1
 
-type Step = { kind: 'confirm' } | { kind: 'color'; colors: Color[] } | { kind: 'target'; optional: boolean }
-
-const isPartner = (view: UnoView, selection: Selection | null, id: number) =>
-  selection !== null && !selection.confirmed && (view.partners[selection.cards[0]!] ?? []).includes(id)
-
-/** 打出之前还差哪一步；都选好了返回 null */
-function nextStep(view: UnoView, { cards, confirmed, color }: Selection): Step | null {
-  const lead = cards[0]!
-  if (!color) {
-    const colors = new Set(cards.map((id) => view.hand.find((card) => card.id === id)?.color ?? null))
-    if (colors.has(null)) return { kind: 'color', colors: COLOR_ORDER }
-    if (colors.size > 1) return { kind: 'color', colors: COLOR_ORDER.filter((c) => colors.has(c)) }
-  }
-  if (view.partners[lead] && !confirmed) return { kind: 'confirm' }
-  // 一次出完就赢了，不用换
-  const swap = cards.length < view.hand.length ? view.swaps[lead] : undefined
-  return swap ? { kind: 'target', optional: swap === 'may' } : null
-}
-
-function stepStatus(view: UnoView, { cards, confirmed }: Selection, step: Step): string {
-  const lead = view.hand.find((card) => card.id === cards[0])
-  const several = !confirmed && view.partners[cards[0]!] ? `出 ${cards.length} 张，不想出的再点一下。` : ''
-  switch (step.kind) {
-    case 'confirm':
-      return several
-    case 'color': {
-      if (lead?.face.kind === 'wild4' && view.wild4Risky && view.color)
-        return `你还有${COLOR_NAMES[view.color]}色牌，被质疑要摸 ${4 * cards.length} 张。选颜色就打出`
-      return `${several}选颜色就打出`
-    }
-    case 'target':
-      return '点上面的人，和对方交换全部手牌'
-  }
-}
-
 function PlayerChip(props: {
   view: UnoView
   seat: number
   info: Props['seats'][number] | undefined
   /** 正在选和谁换手牌 */
   onPick: (() => void) | undefined
+  /** 明牌时，点了看他的手牌 */
+  onPeek: (() => void) | undefined
 }) {
-  const { view, seat, info, onPick } = props
+  const { view, seat, info, onPick, onPeek } = props
   const count = view.handCounts[seat] ?? null
   const active = view.turn === seat && view.deadline !== null && view.phase.kind !== 'roundOver'
-  const left = count === null
-  const mark = active ? '出牌中' : !left && !info?.online ? '离线' : null
+  const gone = count === null
+  const mark = active ? '出牌中' : !gone && !info?.online ? '离线' : null
+  const { mercy, target } = view.options
   const className = `uno-player${active ? ' is-active' : ''}${count === 1 ? ' is-last' : ''}`
   // 每格固定两行：高度一变，下面的手牌就会移动
   const content = (
@@ -250,16 +237,16 @@ function PlayerChip(props: {
         {mark && <span className="uno-hidden">（{mark}）</span>}
       </span>
       <span className="uno-player-note">
-        {left ? '已离开' : `${count} 张`}
-        {view.options.target > 0 && ` · ${view.scores[seat]} 分`}
+        {gone ? goneText(view, seat, info?.left ?? false) : `${count}${mercy > 0 ? `/${mercy}` : ''} 张`}
+        {target > 0 && ` · ${view.scores[seat]} 分`}
         {mark === '离线' && ' · 离线'}
       </span>
     </>
   )
   return (
     <li>
-      {onPick && !left ? (
-        <button type="button" className={`${className} is-target`} onClick={onPick}>
+      {!gone && (onPick ?? onPeek) ? (
+        <button type="button" className={`${className}${onPick ? ' is-target' : ''}`} onClick={onPick ?? onPeek}>
           {content}
         </button>
       ) : (
@@ -269,12 +256,19 @@ function PlayerChip(props: {
   )
 }
 
-function Status(props: { view: UnoView; myTurn: boolean; nameOf: (seat: number) => string }) {
-  const { view, myTurn, nameOf } = props
+function goneText(view: UnoView, seat: number, left: boolean): string {
+  const place = view.done.indexOf(seat) + 1
+  if (place > 0) return `第 ${place} 名`
+  return left ? '已离开' : '已出局'
+}
+
+function Status(props: { view: UnoView; myTurn: boolean; mySeat: number | null; nameOf: (seat: number) => string }) {
+  const { view, myTurn, mySeat, nameOf } = props
   const { phase } = view
   if (view.deadline === null) return '这局结束了'
-  if (phase.kind === 'roundOver')
-    return `${phase.winner === null ? '没人得分' : `${nameOf(phase.winner)}得 ${phase.points} 分`}，马上开始下一局`
+  if (phase.kind === 'roundOver') return `${roundResult(phase, nameOf)}，马上开始下一局`
+  if (mySeat !== null && view.done.includes(mySeat)) return `你是第 ${view.done.indexOf(mySeat) + 1} 名，等其他人打完`
+  if (mySeat !== null && view.outs.includes(mySeat)) return '你已经出局，等其他人打完'
   if (!myTurn) {
     const jump = view.jumpable.length > 0 ? '。亮着的牌能抢出来' : ''
     if (phase.kind === 'penalty') return `${nameOf(view.turn)}要被罚 ${phase.count} 张，正在考虑${jump}`
@@ -291,6 +285,11 @@ function Status(props: { view: UnoView; myTurn: boolean; nameOf: (seat: number) 
       if (view.playable.length === 0) return '轮到你，没有能出的牌'
       return view.canDraw ? '轮到你，亮着的牌可以出' : '轮到你，有能出的牌，必须出一张'
   }
+}
+
+function roundResult({ winner, points }: UnoView['phase'] & { kind: 'roundOver' }, nameOf: (seat: number) => string) {
+  if (winner === null) return '谁都动不了'
+  return points === null ? `${nameOf(winner)}赢了这一局，其他人扣分` : `${nameOf(winner)}得 ${points} 分`
 }
 
 /** 喊和抓不分轮次，谁都可以随时按 */

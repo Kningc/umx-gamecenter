@@ -5,6 +5,8 @@ import { unoMeta } from './meta.ts'
 export interface UnoOptions {
   /** 0 表示一局定胜负，否则是获胜所需的分数 */
   target: number
+  /** target 为 0 时不起作用 */
+  scoring: 'winner' | 'penalty' | 'knockout'
   turnSeconds: number
   stack: 'none' | 'same' | 'up' | 'color' | 'any'
   deflect: 'none' | 'reverse' | 'both'
@@ -15,15 +17,21 @@ export interface UnoOptions {
   mustPlay: boolean
   jumpIn: 'none' | 'number' | 'colored' | 'any'
   multi: 'one' | 'pair' | 'number' | 'symbol'
+  run: boolean
   seven: 'none' | 'must' | 'may'
   zero: 'none' | 'pass' | 'swap'
   /** 0 表示不用喊 */
   unoPenalty: number
   lastCard: 'any' | 'colored' | 'numberOrDraw' | 'number'
+  /** 手牌到这个数就出局，0 表示不会 */
+  mercy: number
+  /** 有人出完后，其他人接着打 */
+  playOn: boolean
   handSize: number
   /** 约定的副数；不够发时实际会多用一副，见 decksFor */
   decks: number
   firstCard: 'effect' | 'plain' | 'number'
+  openHands: boolean
   reverseTwo: 'skip' | 'none'
 }
 

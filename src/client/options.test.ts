@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { changedRules, currentPreset, type Meta, presetOptions, ruleGroups } from './options.ts'
+import { changedRules, currentPreset, type Meta, plainFields, presetOptions, ruleGroups } from './options.ts'
 
 const choices = [
   { value: 'a', label: '甲' },
@@ -43,6 +43,15 @@ it('列出改过的规则', () => {
     { label: '最后一张', choice: '乙' },
     { label: '留牌', choice: '乙' },
   ])
+})
+
+it('不起作用的选项不显示', () => {
+  const extra = { key: 'score', label: '计分', choices, default: 'a', hiddenWhen: { key: 'time', value: 'a' } }
+  const more: Meta = { ...meta, options: [...meta.options, extra] }
+  const keys = (options: Record<string, unknown>) => plainFields(more, options).map((field) => field.key)
+  expect(keys({ time: 'a' })).toEqual(['time'])
+  expect(keys({})).toEqual(['time'])
+  expect(keys({ time: 'b' })).toEqual(['time', 'score'])
 })
 
 it('分组按出现的先后排', () => {
