@@ -1,138 +1,30 @@
 import { describe, expect, it } from 'vitest'
 import { createRng } from '../../engine/rng.ts'
 import { testGameContract } from '../../engine/testkit.ts'
-import type { Rng } from '../../engine/turn.ts'
-import type { Seat, Viewer } from '../../engine/types.ts'
+import type { Seat } from '../../engine/types.ts'
 import { COLORS, type Color, cardOf, DECK, type Face, matches, pointsOf } from './cards.ts'
-import { unoRules as rules, type UnoAction, type UnoEvent, type UnoState, type UnoView } from './rules.ts'
+import { unoRules as rules, type UnoEvent, type UnoState } from './rules.ts'
+import {
+  act,
+  counts,
+  ctx,
+  errorOf,
+  held,
+  hiddenVariants,
+  invariant,
+  parseCard,
+  play,
+  randomPlayer,
+  T0,
+  table,
+} from './testkit.ts'
 
 // ---- 通用约定：随机玩很多局 ----
-
-/** 会忘喊 UNO、会乱质疑的随机玩家 */
-function randomPlayer(raw: unknown, seat: Seat, rng: Rng): UnoAction | null {
-  const view = raw as UnoView
-  const color = COLORS[rng.int(4)]!
-  if (view.exposed === seat && rng.int(2) === 0) return { type: 'uno' }
-  if (view.exposed !== null && rng.int(3) === 0) return { type: 'catch' }
-  if (view.turn !== seat) return rng.int(20) === 0 ? { type: 'draw' } : null
-  switch (view.phase.kind) {
-    case 'color':
-      return { type: 'color', color }
-    case 'challenge':
-      return { type: rng.int(2) === 0 ? 'challenge' : 'accept' }
-    case 'roundOver':
-      return null
-    default: {
-      const card = view.playable[rng.int(Math.max(1, view.playable.length))]
-      if (card !== undefined && rng.int(8) > 0) return { type: 'play', card, color, uno: rng.int(2) === 0 }
-      return { type: view.phase.kind === 'drawn' ? 'pass' : 'draw' }
-    }
-  }
-}
-
-/** 把 viewer 看不到的牌打乱重发，张数不变；顺便翻转只有服务器知道的 guilty */
-function hiddenVariants(state: UnoState, viewer: Viewer): UnoState[] {
-  const pool = [...state.hands.flatMap((hand, seat) => (seat === viewer ? [] : hand)), ...state.drawPile].reverse()
-  const hands = state.hands.map((hand, seat) => (seat === viewer ? hand : pool.splice(0, hand.length)))
-  let phase = state.phase
-  if (phase.kind === 'challenge') phase = { ...phase, guilty: !phase.guilty }
-  if (phase.kind === 'drawn' && state.turn !== viewer) phase = { ...phase, card: hands[state.turn]![0]! }
-  return [{ ...state, hands, drawPile: pool, phase }]
-}
-
-function invariant(raw: unknown): void {
-  const s = raw as UnoState
-  const all = [...s.drawPile, ...s.discard, ...s.hands.flat()]
-  // 每一步都要跑，合成一次比较，比逐条 expect 快得多
-  const broken = [
-    (all.length !== 108 || new Set(all).size !== 108) && '牌少了、多了或重复',
-    !s.result && s.left[s.turn] && '轮到了已经离开的人',
-    !s.result && (s.color === null) !== (s.phase.kind === 'color') && '颜色和阶段对不上',
-    s.exposed !== null && s.hands[s.exposed]!.length !== 1 && '可抓的人不止剩一张',
-    s.phase.kind !== 'roundOver' && s.hands.some((h, seat) => !s.left[seat] && h.length === 0) && '出完牌却没有结束',
-  ].filter(Boolean)
-  if (broken.length > 0) expect.fail(broken.join('；'))
-}
 
 testGameContract(rules, { pick: randomPlayer, hiddenVariants, invariant, games: 25 })
 testGameContract(rules, { pick: randomPlayer, hiddenVariants, invariant, games: 6, options: { target: 200 } })
 
 // ---- 具体规则：直接摆出局面 ----
-
-const T0 = 1_000_000
-const ctx = (now = T0) => ({ now, rng: createRng([1, 2, 3, 4]) })
-
-/** 'r5' 红 5，'gS' 绿跳过，'bR' 蓝反转，'y+2'，'W' 万能，'W4' 万能 +4 */
-function parseCard(code: string): { color: Color | null; face: Face } {
-  if (code === 'W') return { color: null, face: { kind: 'wild' } }
-  if (code === 'W4') return { color: null, face: { kind: 'wild4' } }
-  const color = COLORS.find((c) => c[0] === code[0])!
-  const rest = code.slice(1)
-  if (rest === 'S') return { color, face: { kind: 'skip' } }
-  if (rest === 'R') return { color, face: { kind: 'reverse' } }
-  if (rest === '+2') return { color, face: { kind: 'draw2' } }
-  return { color, face: { kind: 'number', value: Number(rest) } }
-}
-
-/** 从 108 张里取出指定的牌，剩下的作为牌堆 */
-function table(setup: { hands: string[]; top: string; draw?: string } & Partial<Omit<UnoState, 'hands'>>): UnoState {
-  const rest = DECK.map((card) => card.id)
-  const take = (code: string): number => {
-    const want = JSON.stringify(parseCard(code))
-    const at = rest.findIndex((id) => JSON.stringify({ color: cardOf(id).color, face: cardOf(id).face }) === want)
-    if (at < 0) throw new Error(`没有更多的 ${code}`)
-    return rest.splice(at, 1)[0]!
-  }
-  const { hands: handCodes, top, draw, ...override } = setup
-  const hands = handCodes.map((codes) => codes.split(' ').filter(Boolean).map(take))
-  const discard = [take(top)]
-  const next = (draw ?? '').split(' ').filter(Boolean).map(take)
-  const seats = hands.length
-  return {
-    options: { target: 0, turnSeconds: 30 },
-    round: 1,
-    dealer: seats - 1,
-    scores: Array(seats).fill(0),
-    hands,
-    left: Array(seats).fill(false),
-    // draw 里写在前面的先摸到
-    drawPile: [...rest, ...next.reverse()],
-    discard,
-    color: cardOf(discard[0]!).color,
-    direction: 1,
-    turn: 0,
-    phase: { kind: 'turn' },
-    exposed: null,
-    stuckTurns: 0,
-    idleTimeouts: 0,
-    misses: Array(seats).fill(0),
-    deadline: T0 + 30_000,
-    result: null,
-    ...override,
-  }
-}
-
-/** 找出手里的某张牌 */
-function held(state: UnoState, seat: Seat, code: string): number {
-  const want = JSON.stringify(parseCard(code))
-  const id = state.hands[seat]!.find((i) => JSON.stringify({ color: cardOf(i).color, face: cardOf(i).face }) === want)
-  if (id === undefined) throw new Error(`座位 ${seat} 没有 ${code}`)
-  return id
-}
-
-function act(state: UnoState, seat: Seat, action: UnoAction, now = T0) {
-  const result = rules.act(state, seat, action, ctx(now))
-  if (!result.ok) throw new Error(result.code)
-  return result.step
-}
-function play(state: UnoState, seat: Seat, code: string, extra: { color?: Color; uno?: boolean } = {}): UnoState {
-  return act(state, seat, { type: 'play', card: held(state, seat, code), ...extra }).state
-}
-function errorOf(state: UnoState, seat: Seat, action: UnoAction): string | null {
-  const result = rules.act(state, seat, action, ctx())
-  return result.ok ? null : result.code
-}
-const counts = (state: UnoState) => state.hands.map((hand) => hand.length)
 
 describe('牌组', () => {
   it('108 张，每种的数量正确', () => {
@@ -335,8 +227,8 @@ describe('万能 +4 和质疑', () => {
 
   it('接受：摸四张并失去回合', () => {
     const s = play(setup('b1 b2'), 0, 'W4', { color: 'green' })
-    expect([s.turn, s.phase]).toEqual([1, { kind: 'challenge', by: 0, guilty: false }])
-    expect(errorOf(s, 1, { type: 'play', card: held(s, 1, 'r3') })).toBe('bad_phase')
+    expect([s.turn, s.phase]).toEqual([1, { kind: 'penalty', by: 0, count: 4, last: 'wild4', guilty: false }])
+    expect(errorOf(s, 1, { type: 'play', card: held(s, 1, 'r3') })).toBe('cannot_answer')
     expect(errorOf(s, 2, { type: 'challenge' })).toBe('not_your_turn')
     const done = act(s, 1, { type: 'accept' }).state
     expect([done.turn, done.color, counts(done)]).toEqual([2, 'green', [2, 6, 2]])
@@ -369,7 +261,7 @@ describe('万能 +4 和质疑', () => {
     expect(rules.view(setup('b1 b2'), 0).wild4Risky).toBe(false)
     const s = play(before, 0, 'W4', { color: 'green' })
     for (const viewer of [0, 1, 2, 'spectator'] as const)
-      expect(rules.view(s, viewer).phase).toEqual({ kind: 'challenge', by: 0 })
+      expect(rules.view(s, viewer).phase).toEqual({ kind: 'penalty', by: 0, count: 4, canChallenge: true })
   })
 })
 
@@ -436,7 +328,7 @@ describe('结束和计分', () => {
   })
 
   it('计分赛制：没到分数就开下一局，庄家轮换，分数累计', () => {
-    const base = table({ hands: ['r1', 'W', 'W'], top: 'r5', options: { target: 200, turnSeconds: 30 } })
+    const base = table({ hands: ['r1', 'W', 'W'], top: 'r5', options: { target: 200 } })
     const over = play(base, 0, 'r1')
     expect([over.result, over.phase, over.scores]).toEqual([
       null,
@@ -454,7 +346,7 @@ describe('结束和计分', () => {
       hands: ['r1', 'W', 'W'],
       top: 'r5',
       scores: [100, 150, 0],
-      options: { target: 200, turnSeconds: 30 },
+      options: { target: 200 },
     })
     expect(rules.outcome(play(base, 0, 'r1'))).toEqual({ winners: [0], scores: [200, 150, 0] })
   })
@@ -610,7 +502,8 @@ describe('输入校验', () => {
   })
 
   it('选项只接受列出的值', () => {
-    expect(rules.parseOptions({ target: 500, turnSeconds: 15 })).toEqual({ target: 500, turnSeconds: 15 })
-    expect(rules.parseOptions({ target: 1, turnSeconds: '30' })).toEqual({ target: 0, turnSeconds: 30 })
+    const defaults = rules.parseOptions({})
+    expect(rules.parseOptions({ target: 500, turnSeconds: 15 })).toEqual({ ...defaults, target: 500, turnSeconds: 15 })
+    expect(rules.parseOptions({ target: 1, turnSeconds: '30', stack: 'all', mustPlay: 1, hack: 1 })).toEqual(defaults)
   })
 })

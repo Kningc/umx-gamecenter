@@ -6,6 +6,8 @@ export const unoMeta: GameMeta = {
   tagline: '最快出完手牌的人赢',
   mode: 'turn',
   seats: { min: 2, max: 10 },
+  // 村规的来历和取舍见 docs/games/uno-house-rules.md
+  presets: [{ id: 'official', name: '官方', tagline: '说明书上的规则，第一次一起玩选这个', options: {} }],
   options: [
     {
       key: 'target',
@@ -27,6 +29,131 @@ export const unoMeta: GameMeta = {
       ],
       default: 30,
     },
+    {
+      key: 'stack',
+      group: '罚牌',
+      label: '叠加',
+      help: '被罚时再出一张罚牌，张数累加给下一家，接不住的人全摸',
+      choices: [
+        { value: 'none', label: '不能叠' },
+        { value: 'same', label: '只能叠同一种' },
+        { value: 'up', label: '+4 可以压 +2' },
+        { value: 'color', label: '能互相压，+2 要对上颜色' },
+        { value: 'any', label: '能互相压，不看颜色' },
+      ],
+      default: 'none',
+    },
+    {
+      key: 'deflect',
+      group: '罚牌',
+      label: '跳过、反转挡罚牌',
+      help: '颜色要和当前颜色一样。反转弹回上家，跳过推给下家',
+      choices: [
+        { value: 'none', label: '不能挡' },
+        { value: 'reverse', label: '只有反转能挡' },
+        { value: 'both', label: '跳过和反转都能挡' },
+      ],
+      default: 'none',
+    },
+    {
+      key: 'wild4',
+      group: '罚牌',
+      label: '+4 的限制',
+      help: '手里还有当前颜色的牌时，能不能出 +4',
+      choices: [
+        { value: 'challenge', label: '不该出，下家可以质疑' },
+        { value: 'free', label: '随便出，不能质疑' },
+        { value: 'strict', label: '打不出去' },
+      ],
+      default: 'challenge',
+    },
+    {
+      key: 'playAfterPenalty',
+      group: '罚牌',
+      label: '罚完还能出牌',
+      choices: [
+        { value: false, label: '不能，跳过这回合' },
+        { value: true, label: '能' },
+      ],
+      default: false,
+    },
+    {
+      key: 'draw',
+      group: '摸牌',
+      label: '没牌出时摸几张',
+      choices: [
+        { value: 'one', label: '1 张' },
+        { value: 'five', label: '摸到能出为止，最多 5 张' },
+        { value: 'until', label: '摸到能出为止' },
+      ],
+      default: 'one',
+    },
+    {
+      key: 'mustPlayDrawn',
+      group: '摸牌',
+      label: '摸到能出的牌',
+      choices: [
+        { value: false, label: '自己决定出不出' },
+        { value: true, label: '必须打出' },
+      ],
+      default: false,
+    },
+    {
+      key: 'mustPlay',
+      group: '摸牌',
+      label: '手里有牌能出时',
+      choices: [
+        { value: false, label: '也可以选择摸牌' },
+        { value: true, label: '必须出牌' },
+      ],
+      default: false,
+    },
+    {
+      key: 'unoPenalty',
+      group: '喊 UNO 和最后一张',
+      label: '漏喊 UNO 被抓',
+      choices: [
+        { value: 0, label: '不用喊' },
+        { value: 2, label: '罚 2 张' },
+        { value: 4, label: '罚 4 张' },
+        { value: 7, label: '罚 7 张' },
+      ],
+      default: 2,
+    },
+    {
+      key: 'lastCard',
+      group: '喊 UNO 和最后一张',
+      label: '最后一张可以是',
+      help: '不合要求就打不出去，只能摸牌',
+      choices: [
+        { value: 'any', label: '什么牌都行' },
+        { value: 'colored', label: '除了万能牌和 +4' },
+        { value: 'numberOrDraw', label: '数字牌、+2、+4' },
+        { value: 'number', label: '只能是数字牌' },
+      ],
+      default: 'any',
+    },
+    {
+      key: 'firstCard',
+      group: '开局和反转',
+      label: '第一张翻出功能牌',
+      choices: [
+        { value: 'effect', label: '照常生效' },
+        { value: 'plain', label: '不生效，只看颜色和符号' },
+        { value: 'number', label: '重翻，直到翻出数字牌' },
+      ],
+      default: 'effect',
+    },
+    {
+      key: 'reverseTwo',
+      group: '开局和反转',
+      label: '只剩两人时的反转',
+      choices: [
+        { value: 'skip', label: '等于跳过对方' },
+        { value: 'none', label: '没有效果，轮到对方' },
+      ],
+      default: 'skip',
+    },
   ],
   errors: {
     not_your_turn: '还没轮到你',
@@ -34,5 +161,10 @@ export const unoMeta: GameMeta = {
     no_uno: '现在不用喊 UNO',
     round_over: '这一局已经结束',
     card_not_match: '这张牌现在不能出',
+    cannot_answer: '这张牌挡不住罚牌',
+    wild4_not_allowed: '手里还有当前颜色的牌，不能出 +4',
+    last_card_not_allowed: '最后一张不能是这种牌',
+    must_play: '有能出的牌，必须出',
+    cannot_challenge: '现在不能质疑',
   },
 }

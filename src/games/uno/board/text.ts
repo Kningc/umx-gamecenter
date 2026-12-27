@@ -1,4 +1,4 @@
-import type { Card, Color, UnoVisibleEvent } from '../rules.ts'
+import type { Card, Color, UnoView, UnoVisibleEvent } from '../rules.ts'
 
 export const COLOR_NAMES: Record<Color, string> = { red: '红', yellow: '黄', green: '绿', blue: '蓝' }
 export const COLOR_ORDER: Color[] = ['red', 'yellow', 'green', 'blue']
@@ -56,6 +56,8 @@ export function describe(event: UnoVisibleEvent, nameOf: (seat: number) => strin
       return `${nameOf(event.by)}抓到${nameOf(event.seat)}没喊 UNO`
     case 'challenged':
       return `${nameOf(event.seat)}质疑${event.guilty ? '成功' : '失败'}`
+    case 'penaltyPassed':
+      return `罚牌共 ${event.count} 张，轮到${nameOf(event.seat)}`
     case 'timedOut':
       return `${nameOf(event.seat)}超时了`
     case 'left':
@@ -63,4 +65,11 @@ export function describe(event: UnoVisibleEvent, nameOf: (seat: number) => strin
     case 'roundOver':
       return event.winner === null ? '谁都动不了，这一局结束' : `${nameOf(event.winner)}出完了，得 ${event.points} 分`
   }
+}
+
+/** 轮到自己面对罚牌时，说清楚有哪些选择。不能超过两行，否则会挤动下面的手牌 */
+export function penaltyStatus(phase: UnoView['phase'] & { kind: 'penalty' }, canAnswer: boolean, from: string): string {
+  const answer = canAnswer ? '，亮着的牌能挡' : ''
+  const challenge = phase.canChallenge ? '。觉得对方违规就质疑' : ''
+  return `${from}罚你 ${phase.count} 张${answer}${challenge}`
 }
