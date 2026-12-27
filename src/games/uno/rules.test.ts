@@ -270,13 +270,13 @@ describe('喊 UNO', () => {
 
   it('出牌时一起喊，不会被抓', () => {
     const s = play(setup(), 0, 'r1', { uno: true })
-    expect(s.exposed).toBeNull()
+    expect(s.exposed).toEqual([])
     expect(errorOf(s, 2, { type: 'catch' })).toBe('nobody_to_catch')
   })
 
   it('忘了喊：任何人都能抓，罚摸两张，只能抓一次，回合不变', () => {
     const s = play(setup(), 0, 'r1')
-    expect(s.exposed).toBe(0)
+    expect(s.exposed).toEqual([0])
     expect(errorOf(s, 0, { type: 'catch' })).toBe('nobody_to_catch')
     const caught = act(s, 2, { type: 'catch' })
     expect(caught.events).toContainEqual({ type: 'caught', seat: 0, by: 2 })
@@ -297,18 +297,18 @@ describe('喊 UNO', () => {
   ])('下家%s之后就不能再抓', (_name, next) => {
     // 下家手里要多于两张，否则他自己也会变成可以被抓的人
     const s = table({ hands: ['r1 b2', 'r3 r4 r8', 'r6 r7'], top: 'r5' })
-    expect(next(play(s, 0, 'r1')).exposed).toBeNull()
+    expect(next(play(s, 0, 'r1')).exposed).toEqual([])
   })
 
   it('下家被跳过不算开始回合，仍然能抓', () => {
     const s = play(table({ hands: ['rS b2', 'r3 r4', 'r6 r7'], top: 'r5' }), 0, 'rS')
-    expect([s.turn, s.exposed]).toEqual([2, 0])
+    expect([s.turn, s.exposed]).toEqual([2, [0]])
     expect(counts(act(s, 1, { type: 'catch' }).state)).toEqual([3, 2, 2])
   })
 
   it('手里不止一张时喊不了', () => {
     expect(errorOf(setup(), 0, { type: 'uno' })).toBe('no_uno')
-    expect(play(table({ hands: ['r1 b2 b3', 'r3'], top: 'r5' }), 0, 'r1', { uno: true }).exposed).toBeNull()
+    expect(play(table({ hands: ['r1 b2 b3', 'r3'], top: 'r5' }), 0, 'r1', { uno: true }).exposed).toEqual([])
   })
 })
 

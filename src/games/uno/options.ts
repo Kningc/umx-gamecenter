@@ -1,4 +1,4 @@
-import type { Card } from './cards.ts'
+import { type Card, DECK } from './cards.ts'
 import { unoMeta } from './meta.ts'
 
 /** 每一项的含义见 meta.ts 里的说明 */
@@ -13,9 +13,16 @@ export interface UnoOptions {
   draw: 'one' | 'five' | 'until'
   mustPlayDrawn: boolean
   mustPlay: boolean
+  jumpIn: 'none' | 'number' | 'colored' | 'any'
+  multi: 'one' | 'pair' | 'number' | 'symbol'
+  seven: 'none' | 'must' | 'may'
+  zero: 'none' | 'pass' | 'swap'
   /** 0 表示不用喊 */
   unoPenalty: number
   lastCard: 'any' | 'colored' | 'numberOrDraw' | 'number'
+  handSize: number
+  /** 约定的副数；不够发时实际会多用一副，见 decksFor */
+  decks: number
   firstCard: 'effect' | 'plain' | 'number'
   reverseTwo: 'skip' | 'none'
 }
@@ -47,5 +54,31 @@ export function canFinishWith(card: Card, rule: UnoOptions['lastCard']): boolean
   }
 }
 
-/** 被罚的人能不能出牌应对。只看规则，不看手牌：有没有选择的余地本身不能暴露他有什么牌。 */
-export const canAnswerPenalty = (options: UnoOptions) => options.stack !== 'none' || options.deflect !== 'none'
+/** 发完牌，一副至少要剩这么多，否则很快就没牌可摸 */
+const MIN_LEFT = 35
+
+/** 实际用几副牌 */
+export const decksFor = (options: UnoOptions, seatCount: number) =>
+  DECK.length - seatCount * options.handSize < MIN_LEFT ? 2 : options.decks
+
+/** 桌上这张牌能不能被抢 */
+export function canJumpOn(top: Card, rule: UnoOptions['jumpIn']): boolean {
+  if (rule === 'none') return false
+  if (rule === 'number') return top.face.kind === 'number'
+  return rule === 'any' || top.color !== null
+}
+
+/**
+ * 罚牌要不要停下来等。能叠、能挡、能抢时都要等。
+ * 只看规则，不看手牌：直接罚就等于告诉别人他没有能应对的牌。
+ */
+export const penaltyWaits = (options: UnoOptions, top: Card) =>
+  options.stack !== 'none' || options.deflect !== 'none' || canJumpOn(top, options.jumpIn)
+
+/** 这张牌打出后，要不要和一个人换手牌 */
+export function swapRule(card: Card, options: UnoOptions): 'must' | 'may' | null {
+  if (card.face.kind !== 'number') return null
+  if (card.face.value === 7 && options.seven !== 'none') return options.seven
+  if (card.face.value === 0 && options.zero === 'swap') return 'must'
+  return null
+}

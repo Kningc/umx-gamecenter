@@ -54,7 +54,7 @@ export function RoomOptions(props: {
             ))}
           </div>
           <p className="muted">{preset ? preset.tagline : `自定义，改了 ${changed.length} 项`}</p>
-          {!preset && <ChangedRules rules={changed} />}
+          {changed.length > 0 && <ChangedRules rules={changed} />}
         </fieldset>
       )}
 

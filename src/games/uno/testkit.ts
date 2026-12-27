@@ -12,22 +12,32 @@ import { unoRules as rules, type UnoAction, type UnoState, type UnoView } from '
 export function randomPlayer(raw: unknown, seat: Seat, rng: Rng): UnoAction | null {
   const view = raw as UnoView
   const color = COLORS[rng.int(4)]!
-  if (view.exposed === seat && rng.int(2) === 0) return { type: 'uno' }
-  if (view.exposed !== null && rng.int(3) === 0) return { type: 'catch' }
+  const uno = rng.int(2) === 0
+  if (view.exposed.includes(seat) && rng.int(2) === 0) return { type: 'uno' }
+  if (view.exposed.length > 0 && rng.int(3) === 0) return { type: 'catch' }
+  // 随便选一个人换，可能选到自己或已经离开的人，那样会被拒绝
+  const target = rng.int(view.handCounts.length)
+  const swap = (card: number) => (view.swaps[card] === 'must' || (view.swaps[card] && uno) ? { target } : {})
+  const [jump] = view.jumpable
+  if (jump !== undefined && rng.int(2) === 0) return { type: 'jump', card: jump, color, uno, ...swap(jump) }
+  const playSome = (card: number): UnoAction => {
+    const more = (view.partners[card] ?? []).filter(() => rng.int(2) === 0)
+    return { type: 'play', card, more, color, uno, ...swap(card) }
+  }
   if (view.turn !== seat) return rng.int(20) === 0 ? { type: 'draw' } : null
   switch (view.phase.kind) {
     case 'color':
       return { type: 'color', color }
     case 'penalty': {
       const card = view.playable[rng.int(Math.max(1, view.playable.length))]
-      if (card !== undefined && rng.int(4) > 0) return { type: 'play', card, color, uno: rng.int(2) === 0 }
+      if (card !== undefined && rng.int(4) > 0) return playSome(card)
       return { type: view.phase.canChallenge && rng.int(2) === 0 ? 'challenge' : 'accept' }
     }
     case 'roundOver':
       return null
     default: {
       const card = view.playable[rng.int(Math.max(1, view.playable.length))]
-      if (card !== undefined && rng.int(8) > 0) return { type: 'play', card, color, uno: rng.int(2) === 0 }
+      if (card !== undefined && rng.int(8) > 0) return playSome(card)
       return { type: view.phase.kind === 'drawn' ? 'pass' : 'draw' }
     }
   }
@@ -48,12 +58,12 @@ export function invariant(raw: unknown): void {
   const all = [...s.drawPile, ...s.discard, ...s.hands.flat()]
   // 每一步都要跑，合成一次比较，比逐条 expect 快得多
   const broken = [
-    (all.length !== 108 || new Set(all).size !== 108) && '牌少了、多了或重复',
+    (all.length !== 108 * s.decks || new Set(all).size !== all.length) && '牌少了、多了或重复',
     !s.result && s.left[s.turn] && '轮到了已经离开的人',
     !s.result && (s.color === null) !== (s.phase.kind === 'color') && '颜色和阶段对不上',
-    s.exposed !== null && s.options.unoPenalty === 0 && '约定了不用喊，却有人可以抓',
+    s.exposed.length > 0 && s.options.unoPenalty === 0 && '约定了不用喊，却有人可以抓',
     s.phase.kind === 'penalty' && s.phase.count < 2 && '罚牌的张数不对',
-    s.exposed !== null && s.hands[s.exposed]!.length !== 1 && '可抓的人不止剩一张',
+    s.exposed.some((seat) => s.hands[seat]!.length !== 1) && '可抓的人不止剩一张',
     s.phase.kind !== 'roundOver' && s.hands.some((h, seat) => !s.left[seat] && h.length === 0) && '出完牌却没有结束',
   ].filter(Boolean)
   if (broken.length > 0) throw new Error(broken.join('；'))
@@ -108,6 +118,7 @@ export function table(
   const seats = hands.length
   return {
     options: { ...parseOptions({}), ...options },
+    decks: 1,
     round: 1,
     dealer: seats - 1,
     scores: Array(seats).fill(0),
@@ -120,7 +131,7 @@ export function table(
     direction: 1,
     turn: 0,
     phase: { kind: 'turn' },
-    exposed: null,
+    exposed: [],
     stuckTurns: 0,
     idleTimeouts: 0,
     misses: Array(seats).fill(0),
@@ -131,9 +142,11 @@ export function table(
 }
 
 /** 找出手里的某张牌 */
-export function held(state: UnoState, seat: Seat, code: string): number {
+export function held(state: UnoState, seat: Seat, code: string, except: number[] = []): number {
   const want = JSON.stringify(parseCard(code))
-  const id = state.hands[seat]!.find((i) => JSON.stringify({ color: cardOf(i).color, face: cardOf(i).face }) === want)
+  const id = state.hands[seat]!.find(
+    (i) => !except.includes(i) && JSON.stringify({ color: cardOf(i).color, face: cardOf(i).face }) === want,
+  )
   if (id === undefined) throw new Error(`座位 ${seat} 没有 ${code}`)
   return id
 }
@@ -143,14 +156,26 @@ export function act(state: UnoState, seat: Seat, action: UnoAction, now = T0) {
   if (!result.ok) throw new Error(result.code)
   return result.step
 }
-export function play(
-  state: UnoState,
-  seat: Seat,
-  code: string,
-  extra: { color?: Color; uno?: boolean } = {},
-): UnoState {
-  return act(state, seat, { type: 'play', card: held(state, seat, code), ...extra }).state
+interface Extra {
+  /** 一起打出的牌 */
+  more?: string
+  color?: Color
+  uno?: boolean
+  target?: Seat
 }
+/** 按牌名组成操作；more 里可以有和 code 一样的牌 */
+export function move(state: UnoState, seat: Seat, type: 'play' | 'jump', code: string, extra: Extra = {}): UnoAction {
+  const { more: codes, ...rest } = extra
+  const card = held(state, seat, code)
+  const used = [card]
+  for (const other of codes?.split(' ') ?? []) used.push(held(state, seat, other, used))
+  return { type, card, ...(codes ? { more: used.slice(1) } : {}), ...rest } as UnoAction
+}
+export const play = (state: UnoState, seat: Seat, code: string, extra?: Extra): UnoState =>
+  act(state, seat, move(state, seat, 'play', code, extra)).state
+export const jump = (state: UnoState, seat: Seat, code: string, extra?: Extra): UnoState =>
+  act(state, seat, move(state, seat, 'jump', code, extra)).state
+
 export function errorOf(state: UnoState, seat: Seat, action: UnoAction): string | null {
   const result = rules.act(state, seat, action, ctx())
   return result.ok ? null : result.code

@@ -33,9 +33,15 @@ export function describe(event: UnoVisibleEvent, nameOf: (seat: number) => strin
     case 'roundStarted':
       return `第 ${event.round} 局开始，翻出${cardName(event.top)}`
     case 'played': {
-      const chosen = event.card.color ? '' : `，选了${COLOR_NAMES[event.color]}色`
-      return `${nameOf(event.seat)}出了${cardName(event.card)}${chosen}`
+      const { cards, color, jumped } = event
+      const chose = cards.some((card) => card.color !== color) ? `，选了${COLOR_NAMES[color]}色` : ''
+      const verb = jumped ? '抢出' : cards.length > 1 ? '一起出了' : '出了'
+      return `${nameOf(event.seat)}${verb}${cards.map(cardName).join('、')}${chose}`
     }
+    case 'swapped':
+      return `${nameOf(event.seat)}和${nameOf(event.target)}换了手牌`
+    case 'handsPassed':
+      return '所有人把手牌传给了下家'
     case 'colorChosen':
       return `${nameOf(event.seat)}选了${COLOR_NAMES[event.color]}色`
     case 'drew': {
