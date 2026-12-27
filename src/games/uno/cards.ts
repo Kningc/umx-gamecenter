@@ -34,9 +34,13 @@ function buildDeck(): Card[] {
 
 /** 经典 108 张。下标就是编号，状态里只存编号。 */
 export const DECK: readonly Card[] = buildDeck()
+/** 两副牌时，第二副的编号接在后面 */
+const ALL: readonly Card[] = [...DECK, ...DECK.map((card) => ({ ...card, id: card.id + DECK.length }))]
+
+export const cardIds = (decks: number): number[] => ALL.slice(0, DECK.length * decks).map((card) => card.id)
 
 export function cardOf(id: number): Card {
-  const card = DECK[id]
+  const card = ALL[id]
   if (!card) throw new RangeError(`没有编号为 ${id} 的牌`)
   return card
 }
@@ -48,6 +52,26 @@ export function matches(card: Card, top: Card, color: Color | null): boolean {
   if (isWild(card) || card.color === color) return true
   if (card.face.kind === 'number' && top.face.kind === 'number') return card.face.value === top.face.value
   return card.face.kind === top.face.kind && card.face.kind !== 'number'
+}
+
+const sameFace = (a: Card, b: Card) =>
+  a.face.kind === b.face.kind && (a.face.kind !== 'number' || b.face.kind !== 'number' || a.face.value === b.face.value)
+
+/** 一模一样：颜色和数字（或符号）都相同 */
+export const identical = (a: Card, b: Card) => a.color === b.color && sameFace(a, b)
+
+/** 能不能和 lead 一次打出 */
+export function goesWith(lead: Card, other: Card, rule: 'one' | 'pair' | 'number' | 'symbol'): boolean {
+  switch (rule) {
+    case 'one':
+      return false
+    case 'pair':
+      return identical(lead, other)
+    case 'number':
+      return lead.face.kind === 'number' && sameFace(lead, other)
+    case 'symbol':
+      return sameFace(lead, other)
+  }
 }
 
 /** 留在手里时，算给赢家的分数 */

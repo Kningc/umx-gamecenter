@@ -76,8 +76,8 @@ describe('叠加', () => {
   it('叠加后只剩一张，也要喊 UNO', () => {
     const base = table({ hands: ['r+2 r1 r2', 'b+2 r3', 'r4 r6'], top: 'r5', options: { stack: 'same' } })
     const s = play(base, 0, 'r+2')
-    expect(play(s, 1, 'b+2').exposed).toBe(1)
-    expect(play(s, 1, 'b+2', { uno: true }).exposed).toBeNull()
+    expect(play(s, 1, 'b+2').exposed).toEqual([1])
+    expect(play(s, 1, 'b+2', { uno: true }).exposed).toEqual([])
   })
 
   it('超时算接受', () => {
@@ -335,7 +335,7 @@ describe('漏喊 UNO', () => {
   })
 
   it('约定不用喊时，没人能抓', () => {
-    expect(start(0).exposed).toBeNull()
+    expect(start(0).exposed).toEqual([])
     expect(errorOf(start(0), 1, { type: 'catch' })).toBe('nobody_to_catch')
   })
 })

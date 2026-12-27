@@ -24,8 +24,14 @@ it('对手从自己的下一家开始排', () => {
 })
 
 it.each<[UnoVisibleEvent, string]>([
-  [{ type: 'played', seat: 0, card: find('红 5'), color: 'red' }, '甲出了红 5'],
-  [{ type: 'played', seat: 0, card: find('万能牌'), color: 'blue' }, '甲出了万能牌，选了蓝色'],
+  [{ type: 'played', seat: 0, cards: [find('红 5')], color: 'red', jumped: false }, '甲出了红 5'],
+  [{ type: 'played', seat: 0, cards: [find('红 5')], color: 'red', jumped: true }, '甲抢出红 5'],
+  [{ type: 'played', seat: 0, cards: [find('万能牌')], color: 'blue', jumped: false }, '甲出了万能牌，选了蓝色'],
+  [
+    { type: 'played', seat: 0, cards: [find('红 5'), find('蓝 5')], color: 'blue', jumped: false },
+    '甲一起出了红 5、蓝 5，选了蓝色',
+  ],
+  [{ type: 'swapped', seat: 0, target: 2 }, '甲和丙换了手牌'],
   [{ type: 'drew', seat: 1, reason: 'draw2', count: 2, cards: null }, '乙摸了 2 张'],
   [{ type: 'drew', seat: 1, reason: 'turn', count: 1, cards: [find('绿 7')] }, '乙摸了 1 张：绿 7'],
   [{ type: 'caught', seat: 0, by: 2 }, '丙抓到甲没喊 UNO'],

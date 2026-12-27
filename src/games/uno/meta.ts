@@ -7,7 +7,42 @@ export const unoMeta: GameMeta = {
   mode: 'turn',
   seats: { min: 2, max: 10 },
   // 村规的来历和取舍见 docs/games/uno-house-rules.md
-  presets: [{ id: 'official', name: '官方', tagline: '说明书上的规则，第一次一起玩选这个', options: {} }],
+  presets: [
+    { id: 'official', name: '官方', tagline: '说明书上的规则，第一次一起玩选这个', options: {} },
+    {
+      id: 'fun',
+      name: '欢乐',
+      tagline: '罚牌能叠加，一样的牌能抢出，平时玩选这个',
+      options: { stack: 'up', jumpIn: 'colored' },
+    },
+    {
+      id: 'classic',
+      name: '老村规',
+      tagline: '以前在宿舍、家里那种玩法，一局会久一些',
+      options: {
+        stack: 'up',
+        deflect: 'both',
+        jumpIn: 'colored',
+        multi: 'pair',
+        draw: 'until',
+        mustPlayDrawn: true,
+        lastCard: 'number',
+        firstCard: 'number',
+      },
+    },
+    {
+      id: 'swap',
+      name: '换牌大乱斗',
+      tagline: '手牌随时会换人，牌好牌坏都留不住',
+      options: { seven: 'must', zero: 'pass', jumpIn: 'colored' },
+    },
+    {
+      id: 'fast',
+      name: '速战',
+      tagline: '每人 5 张，同数字一起出，时间不多选这个',
+      options: { handSize: 5, multi: 'number', jumpIn: 'colored' },
+    },
+  ],
   options: [
     {
       key: 'target',
@@ -109,6 +144,54 @@ export const unoMeta: GameMeta = {
       default: false,
     },
     {
+      key: 'jumpIn',
+      group: '出牌',
+      label: '抢出',
+      help: '手里有和桌上一模一样的牌，不用等轮到自己就能出，然后从你的下家继续',
+      choices: [
+        { value: 'none', label: '不能抢' },
+        { value: 'number', label: '只能抢数字牌' },
+        { value: 'colored', label: '有颜色的牌都能抢' },
+        { value: 'any', label: '万能牌和 +4 也能抢' },
+      ],
+      default: 'none',
+    },
+    {
+      key: 'multi',
+      group: '出牌',
+      label: '一次出多张',
+      help: '有一张接得上就行。几种颜色一起出，由你选颜色；功能牌的效果累加',
+      choices: [
+        { value: 'one', label: '只能出 1 张' },
+        { value: 'pair', label: '一模一样的能一起出' },
+        { value: 'number', label: '同数字的能一起出' },
+        { value: 'symbol', label: '同数字、同符号的都能一起出' },
+      ],
+      default: 'one',
+    },
+    {
+      key: 'seven',
+      group: '换手牌',
+      label: '出 7',
+      choices: [
+        { value: 'none', label: '没有效果' },
+        { value: 'must', label: '必须和一个人换手牌' },
+        { value: 'may', label: '可以和一个人换手牌' },
+      ],
+      default: 'none',
+    },
+    {
+      key: 'zero',
+      group: '换手牌',
+      label: '出 0',
+      choices: [
+        { value: 'none', label: '没有效果' },
+        { value: 'pass', label: '所有人把手牌传给下家' },
+        { value: 'swap', label: '必须和一个人换手牌' },
+      ],
+      default: 'none',
+    },
+    {
       key: 'unoPenalty',
       group: '喊 UNO 和最后一张',
       label: '漏喊 UNO 被抓',
@@ -132,6 +215,28 @@ export const unoMeta: GameMeta = {
         { value: 'number', label: '只能是数字牌' },
       ],
       default: 'any',
+    },
+    {
+      key: 'handSize',
+      group: '开局和反转',
+      label: '每人发几张',
+      choices: [
+        { value: 5, label: '5 张' },
+        { value: 7, label: '7 张' },
+        { value: 10, label: '10 张' },
+      ],
+      default: 7,
+    },
+    {
+      key: 'decks',
+      group: '开局和反转',
+      label: '用几副牌',
+      help: '一副不够发时，自动用两副',
+      choices: [
+        { value: 1, label: '1 副' },
+        { value: 2, label: '2 副' },
+      ],
+      default: 1,
     },
     {
       key: 'firstCard',
@@ -166,5 +271,8 @@ export const unoMeta: GameMeta = {
     last_card_not_allowed: '最后一张不能是这种牌',
     must_play: '有能出的牌，必须出',
     cannot_challenge: '现在不能质疑',
+    cannot_jump: '晚了一步，抢不到了',
+    not_together: '这几张不能一起出',
+    bad_target: '选一个还在玩的人换手牌',
   },
 }

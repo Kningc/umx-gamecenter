@@ -29,6 +29,16 @@
   color: var(--muted);
   min-width: 0;
 }
+button.uno-player {
+  width: 100%;
+  min-height: 0;
+  text-align: left;
+}
+.uno-player.is-target {
+  border-color: var(--accent);
+  border-style: dashed;
+  color: var(--text);
+}
 .uno-player.is-active {
   border-color: var(--accent);
 }
@@ -252,6 +262,10 @@
   box-shadow:
     0 0 0 2px var(--accent),
     0 3px 8px rgb(0 0 0 / 30%);
+}
+.uno-pick[aria-pressed="true"] {
+  /* 选中靠牌面抬起来表示，不要按钮通用的底色 */
+  background: none;
 }
 .uno-pick.is-chosen .uno-card {
   transform: translateY(-6px);
