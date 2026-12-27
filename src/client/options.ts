@@ -8,6 +8,15 @@ type Values = Record<string, unknown>
 /** 房间可能是更新之前建的，缺少后来新加的选项，这时按默认值显示 */
 export const optionValue = (field: Field, options: Values): unknown => options[field.key] ?? field.default
 
+/** 没有分组、现在起作用的选项 */
+export const plainFields = (meta: Meta, options: Values) =>
+  meta.options.filter((field) => {
+    if (field.group) return false
+    const { hiddenWhen } = field
+    const other = meta.options.find((f) => f.key === hiddenWhen?.key)
+    return !hiddenWhen || !other || optionValue(other, options) !== hiddenWhen.value
+  })
+
 const grouped = (meta: Meta) => meta.options.filter((field) => field.group)
 
 /** 选预设时要发送的内容：预设没写的规则恢复默认，没有分组的选项不动 */

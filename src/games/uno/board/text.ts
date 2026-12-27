@@ -68,8 +68,17 @@ export function describe(event: UnoVisibleEvent, nameOf: (seat: number) => strin
       return `${nameOf(event.seat)}超时了`
     case 'left':
       return `${nameOf(event.seat)}离开了`
-    case 'roundOver':
-      return event.winner === null ? '谁都动不了，这一局结束' : `${nameOf(event.winner)}出完了，得 ${event.points} 分`
+    case 'finished':
+      return `${nameOf(event.seat)}出完了，第 ${event.place} 名`
+    case 'out':
+      return `${nameOf(event.seat)}手牌太多，出局`
+    case 'knockedOut':
+      return `${nameOf(event.seat)}扣分到了，淘汰`
+    case 'roundOver': {
+      if (event.winner === null) return '谁都动不了，这一局结束'
+      const points = event.points === null ? '' : `，得 ${event.points} 分`
+      return `${nameOf(event.winner)}赢了这一局${points}`
+    }
   }
 }
 

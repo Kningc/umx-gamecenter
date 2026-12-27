@@ -5,6 +5,9 @@ import type { PenaltyPhase, UnoState } from './rules.ts'
 
 // 判断现在能不能这样出牌。只读状态，不修改
 
+/** 顺子至少几张 */
+const MIN_RUN = 3
+
 export const topCard = (s: UnoState): Card => cardOf(s.discard.at(-1)!)
 
 export const hasColor = (s: UnoState, seat: Seat, color: Color | null) =>
@@ -77,4 +80,35 @@ export function partnersOf(s: UnoState, seat: Seat, lead: number): number[] {
   // 全打出去就结束了，而这种牌不能用来结束时，留一张在手里
   const finishing = partners.length + 1 === hand.length && !canFinishWith(card, s.options.lastCard)
   return finishing ? partners.slice(1) : partners
+}
+
+/** 手里包含 lead 的最长同色顺子，从小到大；不够 3 张就是空的。同样的牌有两张时只取一张 */
+export function runOf(s: UnoState, seat: Seat, lead: number): number[] {
+  if (!s.options.run || s.phase.kind === 'drawn') return []
+  const { color, face } = cardOf(lead)
+  if (face.kind !== 'number') return []
+  const byValue = new Map<number, number>()
+  for (const id of s.hands[seat]!) {
+    const card = cardOf(id)
+    if (card.color === color && card.face.kind === 'number') byValue.set(card.face.value, id)
+  }
+  byValue.set(face.value, lead)
+  let from = face.value
+  while (byValue.has(from - 1)) from--
+  const run: number[] = []
+  for (let value = from; byValue.has(value); value++) run.push(byValue.get(value)!)
+  return run.length >= MIN_RUN ? run : []
+}
+
+/** 这几张是不是手里的一条同色顺子，先后不限 */
+export function isRun(s: UnoState, seat: Seat, ids: number[]): boolean {
+  if (!s.options.run || s.phase.kind === 'drawn' || ids.length < MIN_RUN) return false
+  if (!ids.every((id) => s.hands[seat]!.includes(id))) return false
+  const cards = ids.map(cardOf)
+  const values = cards.flatMap(({ face }) => (face.kind === 'number' ? [face.value] : [])).sort((a, b) => a - b)
+  return (
+    values.length === ids.length &&
+    cards.every((card) => card.color === cards[0]!.color) &&
+    values.every((value, i) => value === values[0]! + i)
+  )
 }

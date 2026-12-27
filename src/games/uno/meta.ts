@@ -42,6 +42,26 @@ export const unoMeta: GameMeta = {
       tagline: '每人 5 张，同数字一起出，时间不多选这个',
       options: { handSize: 5, multi: 'number', jumpIn: 'colored' },
     },
+    {
+      id: 'merciless',
+      name: '无情',
+      tagline: '互相伤害，手牌到 15 张就出局',
+      options: {
+        stack: 'up',
+        wild4: 'free',
+        draw: 'until',
+        mustPlayDrawn: true,
+        seven: 'must',
+        zero: 'pass',
+        mercy: 15,
+      },
+    },
+    {
+      id: 'marathon',
+      name: '血战到底',
+      tagline: '有人出完后其他人接着打，排出名次，适合 5 人以上',
+      options: { decks: 2, stack: 'up', deflect: 'both', jumpIn: 'colored', zero: 'pass', playOn: true },
+    },
   ],
   options: [
     {
@@ -53,6 +73,18 @@ export const unoMeta: GameMeta = {
         { value: 500, label: '先到 500 分' },
       ],
       default: 0,
+    },
+    {
+      key: 'scoring',
+      label: '怎么计分',
+      help: '扣分：每局扣自己手里剩的牌。有人到分后，要么结束，扣得最少的赢；要么只淘汰他，剩最后一人赢',
+      hiddenWhen: { key: 'target', value: 0 },
+      choices: [
+        { value: 'winner', label: '赢家得分' },
+        { value: 'penalty', label: '扣分，到了结束' },
+        { value: 'knockout', label: '扣分，到了淘汰' },
+      ],
+      default: 'winner',
     },
     {
       key: 'turnSeconds',
@@ -170,6 +202,17 @@ export const unoMeta: GameMeta = {
       default: 'one',
     },
     {
+      key: 'run',
+      group: '出牌',
+      label: '同色顺子',
+      help: '例如红 3、4、5。有一张接得上就行，顺子里的 7 和 0 不换手牌',
+      choices: [
+        { value: false, label: '不能一起出' },
+        { value: true, label: '连着 3 张以上能一起出' },
+      ],
+      default: false,
+    },
+    {
       key: 'seven',
       group: '换手牌',
       label: '出 7',
@@ -217,8 +260,30 @@ export const unoMeta: GameMeta = {
       default: 'any',
     },
     {
+      key: 'mercy',
+      group: '结束',
+      label: '手牌太多',
+      choices: [
+        { value: 0, label: '不会出局' },
+        { value: 15, label: '到 15 张就出局' },
+        { value: 20, label: '到 20 张就出局' },
+        { value: 25, label: '到 25 张就出局' },
+      ],
+      default: 0,
+    },
+    {
+      key: 'playOn',
+      group: '结束',
+      label: '有人出完以后',
+      choices: [
+        { value: false, label: '这局就结束' },
+        { value: true, label: '其他人接着打，排出名次' },
+      ],
+      default: false,
+    },
+    {
       key: 'handSize',
-      group: '开局和反转',
+      group: '开局和其他',
       label: '每人发几张',
       choices: [
         { value: 5, label: '5 张' },
@@ -229,7 +294,7 @@ export const unoMeta: GameMeta = {
     },
     {
       key: 'decks',
-      group: '开局和反转',
+      group: '开局和其他',
       label: '用几副牌',
       help: '一副不够发时，自动用两副',
       choices: [
@@ -240,7 +305,7 @@ export const unoMeta: GameMeta = {
     },
     {
       key: 'firstCard',
-      group: '开局和反转',
+      group: '开局和其他',
       label: '第一张翻出功能牌',
       choices: [
         { value: 'effect', label: '照常生效' },
@@ -250,8 +315,18 @@ export const unoMeta: GameMeta = {
       default: 'effect',
     },
     {
+      key: 'openHands',
+      group: '开局和其他',
+      label: '明牌',
+      choices: [
+        { value: false, label: '只看得到自己的手牌' },
+        { value: true, label: '所有人的手牌都公开' },
+      ],
+      default: false,
+    },
+    {
       key: 'reverseTwo',
-      group: '开局和反转',
+      group: '开局和其他',
       label: '只剩两人时的反转',
       choices: [
         { value: 'skip', label: '等于跳过对方' },
@@ -274,5 +349,6 @@ export const unoMeta: GameMeta = {
     cannot_jump: '晚了一步，抢不到了',
     not_together: '这几张不能一起出',
     bad_target: '选一个还在玩的人换手牌',
+    not_playing: '你这局已经打完了',
   },
 }

@@ -7,6 +7,10 @@ const games = Object.values(catalog)
 it.each(games)('$id：选项的默认值在可选的值里，规则认识每一个值', (game) => {
   for (const option of game.options) {
     expect(option.choices.map((c) => c.value)).toContain(option.default)
+    if (option.hiddenWhen) {
+      const other = game.options.find((o) => o.key === option.hiddenWhen!.key)
+      expect(other?.choices.map((c) => c.value)).toContain(option.hiddenWhen.value)
+    }
     for (const { value } of option.choices)
       expect(turnRules[game.id]!.parseOptions({ [option.key]: value })).toMatchObject({ [option.key]: value })
   }

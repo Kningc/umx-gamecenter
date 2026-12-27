@@ -21,6 +21,8 @@ export function randomPlayer(raw: unknown, seat: Seat, rng: Rng): UnoAction | nu
   const [jump] = view.jumpable
   if (jump !== undefined && rng.int(2) === 0) return { type: 'jump', card: jump, color, uno, ...swap(jump) }
   const playSome = (card: number): UnoAction => {
+    const run = (view.runs[card] ?? []).filter((id) => id !== card)
+    if (run.length > 0 && uno) return { type: 'play', card, more: run, uno }
     const more = (view.partners[card] ?? []).filter(() => rng.int(2) === 0)
     return { type: 'play', card, more, color, uno, ...swap(card) }
   }
@@ -45,6 +47,8 @@ export function randomPlayer(raw: unknown, seat: Seat, rng: Rng): UnoAction | nu
 
 /** 把 viewer 看不到的牌打乱重发，张数不变；顺便翻转只有服务器知道的 guilty */
 export function hiddenVariants(state: UnoState, viewer: Viewer): UnoState[] {
+  // 明牌时只有牌堆是隐藏的
+  if (state.options.openHands) return [{ ...state, drawPile: [...state.drawPile].reverse() }]
   const pool = [...state.hands.flatMap((hand, seat) => (seat === viewer ? [] : hand)), ...state.drawPile].reverse()
   const hands = state.hands.map((hand, seat) => (seat === viewer ? hand : pool.splice(0, hand.length)))
   let phase = state.phase
@@ -53,18 +57,25 @@ export function hiddenVariants(state: UnoState, viewer: Viewer): UnoState[] {
   return [{ ...state, hands, drawPile: pool, phase }]
 }
 
+const playing = (s: UnoState, seat: Seat) =>
+  !s.left[seat] && !s.knocked[seat] && !s.done.includes(seat) && !s.outs.includes(seat)
+
 export function invariant(raw: unknown): void {
   const s = raw as UnoState
+  const over = s.phase.kind === 'roundOver' || s.result !== null
   const all = [...s.drawPile, ...s.discard, ...s.hands.flat()]
   // 每一步都要跑，合成一次比较，比逐条 expect 快得多
   const broken = [
     (all.length !== 108 * s.decks || new Set(all).size !== all.length) && '牌少了、多了或重复',
-    !s.result && s.left[s.turn] && '轮到了已经离开的人',
+    !s.result && s.phase.kind !== 'roundOver' && !playing(s, s.turn) && '轮到了不在局里的人',
+    s.options.mercy > 0 && s.hands.some((h) => h.length >= s.options.mercy) && !over && '该出局的人还在',
     !s.result && (s.color === null) !== (s.phase.kind === 'color') && '颜色和阶段对不上',
     s.exposed.length > 0 && s.options.unoPenalty === 0 && '约定了不用喊，却有人可以抓',
     s.phase.kind === 'penalty' && s.phase.count < 2 && '罚牌的张数不对',
     s.exposed.some((seat) => s.hands[seat]!.length !== 1) && '可抓的人不止剩一张',
-    s.phase.kind !== 'roundOver' && s.hands.some((h, seat) => !s.left[seat] && h.length === 0) && '出完牌却没有结束',
+    s.phase.kind !== 'roundOver' &&
+      s.hands.some((h, seat) => (h.length === 0) === playing(s, seat)) &&
+      '出完牌却没有结束',
   ].filter(Boolean)
   if (broken.length > 0) throw new Error(broken.join('；'))
 }
@@ -75,7 +86,7 @@ export const houseRules = unoMeta.options.filter((option) => option.group)
 
 /** 每一项都随机选一个值。种子固定，所以每次测的是同一批组合 */
 export function randomCombos(count: number): Record<string, unknown>[] {
-  const rng = createRng([21, 22, 23, 24])
+  const rng = createRng([41, 42, 43, 44])
   return Array.from({ length: count }, () =>
     Object.fromEntries(houseRules.map((o) => [o.key, o.choices[rng.int(o.choices.length)]!.value])),
   )
@@ -124,6 +135,11 @@ export function table(
     scores: Array(seats).fill(0),
     hands,
     left: Array(seats).fill(false),
+    knocked: Array(seats).fill(false),
+    done: [],
+    outs: [],
+    lost: Array(seats).fill(0),
+    winnerPoints: 0,
     // draw 里写在前面的先摸到
     drawPile: [...rest, ...next.reverse()],
     discard,

@@ -19,6 +19,8 @@ export interface OptionField {
   help?: string
   /** 有分组的开关收在“调整规则”里，由预设统一设置；没有分组的一直显示，预设不改它 */
   group?: string
+  /** 另一个选项是这个值时，这一项不起作用，设置页不显示它 */
+  hiddenWhen?: { key: string; value: OptionValue }
   choices: { value: OptionValue; label: string }[]
   default: OptionValue
 }

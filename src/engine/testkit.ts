@@ -18,6 +18,8 @@ export interface ContractOptions {
   /** 每一步之后的额外检查，例如牌的总数不变 */
   invariant?: (state: unknown, seatCount: number) => void
   games?: number
+  /** 用几个人玩，默认测最少和最多的人数 */
+  seats?: number[]
   maxSteps?: number
 }
 
@@ -128,7 +130,7 @@ export function testGameContract(rules: AnyGameRules, opts: ContractOptions): vo
   }
 
   describe(`${rules.id} 通用约定${opts.options ? ` ${JSON.stringify(opts.options)}` : ''}`, () => {
-    const counts = [...new Set([rules.seats.min, rules.seats.max])]
+    const counts = opts.seats ?? [...new Set([rules.seats.min, rules.seats.max])]
     it.each(counts)('%i 人随机对局能结束，重放结果一致', { timeout: 30_000 }, (seatCount) => {
       for (let seed = 1; seed <= games; seed++) {
         const first = play(seatCount, seed)

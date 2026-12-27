@@ -37,7 +37,10 @@ it.each<[UnoVisibleEvent, string]>([
   [{ type: 'caught', seat: 0, by: 2 }, '丙抓到甲没喊 UNO'],
   [{ type: 'challenged', seat: 1, target: 0, guilty: false }, '乙质疑失败'],
   [{ type: 'penaltyPassed', seat: 2, count: 6 }, '罚牌共 6 张，轮到丙'],
-  [{ type: 'roundOver', winner: 2, points: 87 }, '丙出完了，得 87 分'],
+  [{ type: 'roundOver', winner: 2, points: 87 }, '丙赢了这一局，得 87 分'],
+  [{ type: 'roundOver', winner: 2, points: null }, '丙赢了这一局'],
+  [{ type: 'finished', seat: 1, place: 2 }, '乙出完了，第 2 名'],
+  [{ type: 'out', seat: 0 }, '甲手牌太多，出局'],
 ])('事件 %#：%s', (event, text) => {
   expect(describe(event, nameOf)).toBe(text)
 })

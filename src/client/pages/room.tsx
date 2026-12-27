@@ -288,6 +288,7 @@ function ResultPanel({ room, isHost, send }: PanelProps) {
   return (
     <section className="card result" role="status">
       <strong>{title}</strong>
+      <Ranking room={room} />
       {isHost ? (
         <button type="button" className="primary big" onClick={() => send({ t: 'room.again' })}>
           再来一局 / 换游戏
@@ -296,6 +297,23 @@ function ResultPanel({ room, isHost, send }: PanelProps) {
         <span className="muted">等房主开下一局</span>
       )}
     </section>
+  )
+}
+
+/** 完整名次，只有给出名次的游戏才有 */
+function Ranking({ room }: { room: RoomView }) {
+  const { ranking } = room.match?.result ?? {}
+  if (!ranking || ranking.length < 2) return null
+  let place = 1
+  return (
+    <ul className="ranking">
+      {ranking.map((seats) => {
+        const text = `第 ${place} 名：${seats.map((seat) => room.match?.seats[seat]?.nickname).join('、')}`
+        // 并列的人占掉后面的名次
+        place += seats.length
+        return <li key={seats[0]}>{text}</li>
+      })}
+    </ul>
   )
 }
 
