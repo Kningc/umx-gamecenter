@@ -1,7 +1,7 @@
 import type { Outcome, Seat, SeatInfo } from '../engine/types.ts'
 
 /** 消息结构有不兼容的改动就加 1，旧页面会被提示刷新。 */
-export const PROTOCOL_VERSION = 4
+export const PROTOCOL_VERSION = 5
 export const MAX_MESSAGE_BYTES = 8 * 1024
 export const MAX_NICKNAME = 16
 

@@ -1,5 +1,5 @@
 import type { Color, UnoView } from '../rules.ts'
-import { COLOR_NAMES, COLOR_ORDER } from './text.ts'
+import { COLOR_NAMES, colorsOf, penaltyAmount } from './text.ts'
 
 /** 点了牌但还没打出：正在挑一起出的牌、选颜色，或者选和谁换手牌 */
 export interface Selection {
@@ -13,6 +13,9 @@ export interface Selection {
 }
 
 export type Step = { kind: 'confirm' } | { kind: 'color'; colors: Color[] } | { kind: 'target'; optional: boolean }
+
+/** 手里有当前颜色时出了会被质疑的牌，以及每张要摸几张；null 表示摸到指定颜色为止 */
+const WILD_PENALTY = { wild4: 4, wild2: 2, wildColor: null }
 
 type Options = Pick<UnoView, 'partners' | 'runs'>
 
@@ -67,14 +70,15 @@ export function toggle(view: Options, selection: Selection, id: number): Selecti
 
 /** 打出之前还差哪一步；都选好了返回 null */
 export function nextStep(
-  view: Options & Pick<UnoView, 'hand' | 'swaps'>,
+  view: Options & Pick<UnoView, 'hand' | 'swaps' | 'side'>,
   { cards, mode, confirmed, color }: Selection,
 ): Step | null {
   const lead = cards[0]!
   if (!color) {
     const colors = new Set(cards.map((id) => view.hand.find((card) => card.id === id)?.color ?? null))
-    if (colors.has(null)) return { kind: 'color', colors: COLOR_ORDER }
-    if (colors.size > 1) return { kind: 'color', colors: COLOR_ORDER.filter((c) => colors.has(c)) }
+    const palette = colorsOf(view.side)
+    if (colors.has(null)) return { kind: 'color', colors: palette }
+    if (colors.size > 1) return { kind: 'color', colors: palette.filter((c) => colors.has(c)) }
   }
   if (!confirmed && (partnersOf(view, lead).length > 0 || runOf(view, lead).length > 0)) return { kind: 'confirm' }
   // 一次出完就赢了；顺子里的 7 和 0 也不换
@@ -93,8 +97,11 @@ export function stepStatus(view: UnoView, selection: Selection, step: Step): str
     case 'confirm':
       return several
     case 'color':
-      if (lead?.face.kind === 'wild4' && view.wild4Risky && view.color)
-        return `你还有${COLOR_NAMES[view.color]}色牌，被质疑要摸 ${4 * cards.length} 张。选颜色就打出`
+      if (lead && lead.face.kind in WILD_PENALTY && view.wild4Risky && view.color) {
+        const each = WILD_PENALTY[lead.face.kind as keyof typeof WILD_PENALTY]
+        const amount = each === null ? '摸到你选的颜色为止' : penaltyAmount({ count: each * cards.length, until: null })
+        return `你还有${COLOR_NAMES[view.color]}色牌，被质疑要${amount}。选颜色就打出`
+      }
       return `${several}选颜色就打出`
     case 'target':
       return '点上面的人，和对方交换全部手牌'

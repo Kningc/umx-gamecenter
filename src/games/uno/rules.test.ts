@@ -261,7 +261,7 @@ describe('万能 +4 和质疑', () => {
     expect(rules.view(setup('b1 b2'), 0).wild4Risky).toBe(false)
     const s = play(before, 0, 'W4', { color: 'green' })
     for (const viewer of [0, 1, 2, 'spectator'] as const)
-      expect(rules.view(s, viewer).phase).toEqual({ kind: 'penalty', by: 0, count: 4, canChallenge: true })
+      expect(rules.view(s, viewer).phase).toEqual({ kind: 'penalty', by: 0, count: 4, until: null, canChallenge: true })
   })
 })
 
@@ -374,7 +374,7 @@ describe('超时', () => {
       table({ hands: ['b1', 'r3'], top: 'W', phase: { kind: 'color' } }),
       ctx(T0 + 30_000),
     ).state
-    expect([color.turn, color.phase.kind, COLORS.includes(color.color!)]).toEqual([0, 'turn', true])
+    expect([color.turn, color.phase.kind, COLORS.includes(color.color as 'red')]).toEqual([0, 'turn', true])
   })
 
   it('连续两次超时后只等 5 秒，一操作就恢复', () => {
@@ -494,7 +494,7 @@ describe('输入校验', () => {
       { type: 'play' },
       { type: 'play', card: '3' },
       { type: 'play', card: 1.5 },
-      { type: 'play', card: 1, color: 'pink' },
+      { type: 'play', card: 1, color: 'gray' },
       { type: 'color' },
     ])
       expect(rules.parseAction(bad)).toBeNull()

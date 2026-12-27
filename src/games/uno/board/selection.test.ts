@@ -22,6 +22,7 @@ const view = {
   partners: { [r5]: [b5, g5] },
   runs: Object.fromEntries(run.map((id) => [id, run])),
   swaps: { [r7]: 'must' as const },
+  side: null,
 }
 const sorted = (cards: number[]) => [...cards].sort((a, b) => a - b)
 

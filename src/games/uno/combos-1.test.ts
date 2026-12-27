@@ -5,7 +5,7 @@ import { hiddenVariants, houseRules, invariant, randomCombos, randomPlayer } fro
 
 // 任何组合都要能玩、能结束、不泄露信息。比较慢，分成三个文件同时跑
 // 每一步随机挑一个座位，大多数时候没轮到他；血战到底很长，所以步数上限要放宽
-// 10 人局特别慢，每个文件只用一个组合跑
+// 10 人局特别慢，只用一个组合跑
 
 const combos = randomCombos(18)
 
@@ -16,7 +16,7 @@ it('随机组合覆盖了每一项的每个值', () => {
   expect(missing).toEqual([])
 })
 
-for (const [i, options] of combos.slice(0, 6).entries()) {
+for (const [i, options] of combos.slice(0, 4).entries()) {
   const seats = i === 0 ? [2, 10] : [2, 6]
   testGameContract(rules, {
     pick: randomPlayer,

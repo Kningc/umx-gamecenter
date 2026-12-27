@@ -139,7 +139,7 @@ describe('抢出', () => {
     expect([after.color, penaltyOf(after), rules.view(after, 3).phase]).toEqual([
       'blue',
       4,
-      { kind: 'penalty', by: 2, count: 4, canChallenge: false },
+      { kind: 'penalty', by: 2, count: 4, until: null, canChallenge: false },
     ])
   })
 
@@ -147,7 +147,7 @@ describe('抢出', () => {
     const base = table({ hands: ['W4 b1 b2', 'g3', 'W4 r1 y2', 'g4'], top: 'r5', options: { jumpIn: 'any' } })
     const taken = act(play(base, 0, 'W4', { color: 'red' }), 1, { type: 'accept' }).state
     const s = jump(taken, 2, 'W4', { color: 'blue' })
-    expect(rules.view(s, 3).phase).toEqual({ kind: 'penalty', by: 2, count: 4, canChallenge: false })
+    expect(rules.view(s, 3).phase).toEqual({ kind: 'penalty', by: 2, count: 4, until: null, canChallenge: false })
   })
 
   it('选颜色、摸到牌还没决定时不能抢', () => {

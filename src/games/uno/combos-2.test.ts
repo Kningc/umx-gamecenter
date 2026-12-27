@@ -5,8 +5,7 @@ import { hiddenVariants, invariant, randomCombos, randomPlayer } from './testkit
 // 接着 combos-1.test.ts，再加上计分赛制
 
 const scoring = { target: 200, scoring: 'penalty' }
-for (const [i, combo] of randomCombos(18).slice(6, 12).entries()) {
-  const seats = i === 0 ? [2, 10] : [2, 6]
+for (const [i, combo] of randomCombos(18).slice(4, 11).entries()) {
   const options = i === 0 ? { ...combo, ...scoring } : combo
   testGameContract(rules, {
     pick: randomPlayer,
@@ -14,7 +13,7 @@ for (const [i, combo] of randomCombos(18).slice(6, 12).entries()) {
     invariant,
     games: 3,
     maxSteps: 300_000,
-    seats,
+    seats: [2, 6],
     options,
   })
 }

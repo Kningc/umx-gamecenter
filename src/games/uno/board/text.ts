@@ -1,22 +1,56 @@
-import type { Card, Color, UnoView, UnoVisibleEvent } from '../rules.ts'
+import type { Card, CardBack, Color, Side, UnoView, UnoVisibleEvent } from '../rules.ts'
 
-export const COLOR_NAMES: Record<Color, string> = { red: '红', yellow: '黄', green: '绿', blue: '蓝' }
-export const COLOR_ORDER: Color[] = ['red', 'yellow', 'green', 'blue']
+export const COLOR_NAMES: Record<Color, string> = {
+  red: '红',
+  yellow: '黄',
+  green: '绿',
+  blue: '蓝',
+  pink: '粉',
+  orange: '橙',
+  teal: '青',
+  violet: '紫',
+}
+const LIGHT_COLORS: Color[] = ['red', 'yellow', 'green', 'blue']
+const DARK_COLORS: Color[] = ['pink', 'orange', 'teal', 'violet']
+/** 现在能选的颜色，按固定的顺序 */
+export const colorsOf = (side: Side | null): Color[] => (side === 'dark' ? DARK_COLORS : LIGHT_COLORS)
+export const SIDE_NAMES: Record<Side, string> = { light: '正面', dark: '反面' }
 
-const KIND_NAMES = { skip: '跳过', reverse: '反转', draw2: '+2', wild: '万能牌', wild4: '万能 +4' }
+const KIND_NAMES = {
+  skip: '跳过',
+  reverse: '反转',
+  draw2: '+2',
+  wild: '万能牌',
+  wild4: '万能 +4',
+  draw1: '+1',
+  wild2: '万能 +2',
+  draw5: '+5',
+  skipAll: '全员跳过',
+  wildColor: '万能抽色',
+  flip: '翻转',
+}
+const KIND_ORDER = [
+  'number',
+  ...Object.keys(KIND_NAMES).filter((kind) => !kind.startsWith('wild')),
+  'wild',
+  'wild2',
+  'wild4',
+  'wildColor',
+]
 
-export function cardName(card: Card): string {
+export function cardName(card: CardBack): string {
   const face = card.face.kind === 'number' ? String(card.face.value) : KIND_NAMES[card.face.kind]
   return card.color ? `${COLOR_NAMES[card.color]} ${face}` : face
 }
 
+const COLOR_LIST = [...LIGHT_COLORS, ...DARK_COLORS]
+
 /** 按颜色、数字、功能牌、万能牌的顺序排，换手牌时位置才不会乱跳 */
 export function sortHand(hand: readonly Card[]): Card[] {
-  const kinds = ['number', 'skip', 'reverse', 'draw2', 'wild', 'wild4']
   const rank = (card: Card) => {
-    const color = card.color ? COLOR_ORDER.indexOf(card.color) : COLOR_ORDER.length
+    const color = card.color ? COLOR_LIST.indexOf(card.color) : COLOR_LIST.length
     const value = card.face.kind === 'number' ? card.face.value : 0
-    return (color * 10 + kinds.indexOf(card.face.kind)) * 1_000_000 + value * 1_000 + card.id
+    return (color * 20 + KIND_ORDER.indexOf(card.face.kind)) * 1_000_000 + value * 100_000 + card.id
   }
   return [...hand].sort((a, b) => rank(a) - rank(b))
 }
@@ -54,6 +88,10 @@ export function describe(event: UnoVisibleEvent, nameOf: (seat: number) => strin
       return `${nameOf(event.seat)}被跳过`
     case 'reversed':
       return '方向反转'
+    case 'skippedAll':
+      return `其他人都被跳过，${nameOf(event.seat)}再出一张`
+    case 'flipped':
+      return `翻到${SIDE_NAMES[event.side]}，桌面是${cardName(event.top)}`
     case 'reshuffled':
       return '弃牌洗回了牌堆'
     case 'uno':
@@ -63,7 +101,7 @@ export function describe(event: UnoVisibleEvent, nameOf: (seat: number) => strin
     case 'challenged':
       return `${nameOf(event.seat)}质疑${event.guilty ? '成功' : '失败'}`
     case 'penaltyPassed':
-      return `罚牌共 ${event.count} 张，轮到${nameOf(event.seat)}`
+      return `罚牌轮到${nameOf(event.seat)}${event.count > 1 ? `，共 ${event.count} 张` : ''}`
     case 'timedOut':
       return `${nameOf(event.seat)}超时了`
     case 'left':
@@ -82,9 +120,17 @@ export function describe(event: UnoVisibleEvent, nameOf: (seat: number) => strin
   }
 }
 
+type Penalty = Pick<UnoView['phase'] & { kind: 'penalty' }, 'count' | 'until' | 'canChallenge'>
+
+/** 要摸多少：“摸 4 张”，或“摸到蓝色为止” */
+export function penaltyAmount({ count, until }: Pick<Penalty, 'count' | 'until'>): string {
+  if (!until) return `摸 ${count} 张`
+  return count > 1 ? `摸到 ${count} 张${COLOR_NAMES[until]}色为止` : `摸到${COLOR_NAMES[until]}色为止`
+}
+
 /** 轮到自己面对罚牌时，说清楚有哪些选择。不能超过两行，否则会挤动下面的手牌 */
-export function penaltyStatus(phase: UnoView['phase'] & { kind: 'penalty' }, canAnswer: boolean, from: string): string {
+export function penaltyStatus(phase: Penalty, canAnswer: boolean, from: string): string {
   const answer = canAnswer ? '，亮着的牌能挡' : ''
   const challenge = phase.canChallenge ? '。觉得对方违规就质疑' : ''
-  return `${from}罚你 ${phase.count} 张${answer}${challenge}`
+  return `${from}罚你${penaltyAmount(phase)}${answer}${challenge}`
 }
