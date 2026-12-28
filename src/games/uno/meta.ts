@@ -5,6 +5,7 @@ export const unoMeta: GameMeta = {
   name: 'UNO',
   tagline: '最快出完手牌的人赢',
   mode: 'turn',
+  layout: 'landscape',
   seats: { min: 2, max: 10 },
   // 村规的来历和取舍见 docs/games/uno-house-rules.md
   presets: [

@@ -87,7 +87,7 @@ export function nextStep(
   return swap ? { kind: 'target', optional: swap === 'may' } : null
 }
 
-/** 不能超过两行，否则会挤动下面的手牌 */
+/** 不能超过两行，否则会挡住桌子 */
 export function stepStatus(view: UnoView, selection: Selection, step: Step): string {
   const { cards, mode, confirmed } = selection
   const lead = view.hand.find((card) => card.id === cards[0])
@@ -104,6 +104,6 @@ export function stepStatus(view: UnoView, selection: Selection, step: Step): str
       }
       return `${several}选颜色就打出`
     case 'target':
-      return '点上面的人，和对方交换全部手牌'
+      return '点一个人，交换全部手牌'
   }
 }

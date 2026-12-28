@@ -55,6 +55,15 @@ export function sortHand(hand: readonly Card[]): Card[] {
   return [...hand].sort((a, b) => rank(a) - rank(b))
 }
 
+const SHORT_NAME = 6
+
+/** 写进句子里的昵称不能太长，否则后面更重要的内容就看不到了 */
+export function shortName(nickname: string): string {
+  // 按字拆，不会把表情切成两半
+  const letters = Array.from(nickname)
+  return letters.length > SHORT_NAME ? `${letters.slice(0, SHORT_NAME - 1).join('')}…` : nickname
+}
+
 /** 从自己的下一家开始，按座位顺序排。观战时从 0 号开始。 */
 export function othersInOrder(seatCount: number, mySeat: number | null): number[] {
   if (mySeat === null) return Array.from({ length: seatCount }, (_, seat) => seat)
@@ -128,7 +137,7 @@ export function penaltyAmount({ count, until }: Pick<Penalty, 'count' | 'until'>
   return count > 1 ? `摸到 ${count} 张${COLOR_NAMES[until]}色为止` : `摸到${COLOR_NAMES[until]}色为止`
 }
 
-/** 轮到自己面对罚牌时，说清楚有哪些选择。不能超过两行，否则会挤动下面的手牌 */
+/** 轮到自己面对罚牌时，说清楚有哪些选择。不能超过两行，否则会挡住桌子 */
 export function penaltyStatus(phase: Penalty, canAnswer: boolean, from: string): string {
   const answer = canAnswer ? '，亮着的牌能挡' : ''
   const challenge = phase.canChallenge ? '。觉得对方违规就质疑' : ''

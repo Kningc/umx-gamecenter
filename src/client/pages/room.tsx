@@ -8,6 +8,7 @@ import { RoomConnection } from '../net/room-connection.ts'
 import { navigate } from '../router.ts'
 import { errorText } from '../ui/text.ts'
 import { MatchRules, RoomOptions } from './room-options.tsx'
+import { Stage } from './stage.tsx'
 
 const NICKNAME_KEY = 'nickname'
 
@@ -139,39 +140,83 @@ function Room({ connection }: { connection: RoomConnection }) {
   const Board = boards[room.gameId]
   const meta = catalog[room.gameId]
 
+  const header = (
+    <header className="row">
+      <h1>{meta?.name}</h1>
+      <InviteButton />
+      <ConfirmButton
+        label="离开"
+        ask={room.phase === 'playing' && room.you.matchSeat !== null ? '确定离开？会判负' : '确定离开？'}
+        onConfirm={() => send({ t: 'room.leave' })}
+      />
+    </header>
+  )
+  // 悬浮显示：挤动页面会让人点错牌
+  const toasts = (
+    <div className="toasts">
+      {state.status !== 'open' ? (
+        <p className="notice" role="status">
+          连接断开，正在重连…
+        </p>
+      ) : (
+        state.slow && (
+          <p className="notice" role="status">
+            网络有点慢，正在确认你的操作…
+          </p>
+        )
+      )}
+      {shownError && (
+        <p className="notice" role="alert">
+          {shownError}
+        </p>
+      )}
+    </div>
+  )
+  const board = game && Board && room.match && (
+    <Suspense fallback={<p className="muted">正在加载牌桌…</p>}>
+      <Board
+        key={game.matchId}
+        view={game.view}
+        events={game.events}
+        seats={room.match.seats}
+        mySeat={room.you.matchSeat}
+        pending={state.pending || state.status !== 'open' || room.phase !== 'playing'}
+        serverNow={connection.serverNow}
+        act={(action: unknown) => connection.act(action)}
+      />
+    </Suspense>
+  )
+  const rules = meta && <MatchRules meta={meta} options={room.options} />
+  const watching = room.you.matchSeat === null && '你在观战，这局结束后可以入座。'
+  const members = (
+    <>
+      <Members room={room} isHost={isHost} send={send} />
+      {isHost && <HostSettings room={room} send={send} />}
+    </>
+  )
+
+  if (room.phase !== 'waiting' && meta?.layout === 'landscape')
+    return (
+      <Stage
+        menu={
+          <>
+            {header}
+            {watching && <p className="muted">{watching}</p>}
+            {rules}
+            {members}
+          </>
+        }
+        toasts={toasts}
+        dialog={room.phase === 'finished' && <ResultPanel room={room} isHost={isHost} send={send} />}
+      >
+        {board}
+      </Stage>
+    )
+
   return (
     <main className="page">
-      <header className="row">
-        <h1>{meta?.name}</h1>
-        <InviteButton />
-        <button
-          type="button"
-          className="quiet"
-          onClick={() => confirm('离开房间？对局中离开会判负。') && send({ t: 'room.leave' })}
-        >
-          离开
-        </button>
-      </header>
-
-      {/* 悬浮显示：挤动页面会让人点错牌 */}
-      <div className="toasts">
-        {state.status !== 'open' ? (
-          <p className="notice" role="status">
-            连接断开，正在重连…
-          </p>
-        ) : (
-          state.slow && (
-            <p className="notice" role="status">
-              网络有点慢，正在确认你的操作…
-            </p>
-          )
-        )}
-        {shownError && (
-          <p className="notice" role="alert">
-            {shownError}
-          </p>
-        )}
-      </div>
+      {header}
+      {toasts}
       {room.notice === 'match_voided' && <p className="notice">游戏更新了，上一局已作废，重新开一局吧。</p>}
 
       {room.phase === 'waiting' ? (
@@ -179,47 +224,37 @@ function Room({ connection }: { connection: RoomConnection }) {
       ) : (
         <>
           {room.phase === 'finished' && <ResultPanel room={room} isHost={isHost} send={send} />}
-          {game && Board && room.match && (
-            <Suspense fallback={<p className="muted">正在加载牌桌…</p>}>
-              <Board
-                key={game.matchId}
-                view={game.view}
-                events={game.events}
-                seats={room.match.seats}
-                mySeat={room.you.matchSeat}
-                pending={state.pending || state.status !== 'open' || room.phase !== 'playing'}
-                serverNow={connection.serverNow}
-                act={(action: unknown) => connection.act(action)}
-              />
-            </Suspense>
-          )}
-          {meta && <MatchRules meta={meta} options={room.options} />}
-          {room.you.matchSeat === null && <p className="muted">你在观战，这局结束后可以入座。</p>}
+          {board}
+          {rules}
+          {watching && <p className="muted">{watching}</p>}
         </>
       )}
 
-      <Members room={room} isHost={isHost} send={send} />
-      {isHost && (
-        <section className="card">
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={room.locked}
-              onChange={(e) => send({ t: 'room.lock', locked: e.target.checked })}
-            />
-            锁定房间，新人不能进来
-          </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={room.listed}
-              onChange={(e) => send({ t: 'room.configure', listed: e.target.checked })}
-            />
-            在大厅显示，名单里的朋友都能看到
-          </label>
-        </section>
-      )}
+      {members}
     </main>
+  )
+}
+
+function HostSettings({ room, send }: Omit<PanelProps, 'isHost'>) {
+  return (
+    <section className="card">
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={room.locked}
+          onChange={(e) => send({ t: 'room.lock', locked: e.target.checked })}
+        />
+        锁定房间，新人不能进来
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={room.listed}
+          onChange={(e) => send({ t: 'room.configure', listed: e.target.checked })}
+        />
+        在大厅显示，名单里的朋友都能看到
+      </label>
+    </section>
   )
 }
 
@@ -339,20 +374,36 @@ function Members({ room, isHost, send }: PanelProps) {
                 .join(' · ')}
             </span>
             {isHost && m.id !== room.you.memberId && (
-              <button
-                type="button"
-                className="quiet"
-                onClick={() =>
-                  confirm(`移出 ${m.nickname}？对方不能再进这个房间。`) && send({ t: 'room.kick', memberId: m.id })
-                }
-              >
-                移出
-              </button>
+              <ConfirmButton
+                label="移出"
+                ask="移出后不能再进来，确定？"
+                onConfirm={() => send({ t: 'room.kick', memberId: m.id })}
+              />
             )}
           </li>
         ))}
       </ul>
     </section>
+  )
+}
+
+/** 点两次才执行。不用浏览器的确认框：横屏时画面可能是转过来的，确认框不会跟着转 */
+function ConfirmButton({ label, ask, onConfirm }: { label: string; ask: string; onConfirm: () => void }) {
+  const [askedAt, setAskedAt] = useState<number | null>(null)
+  useEffect(() => {
+    if (askedAt === null) return
+    const timer = setTimeout(() => setAskedAt(null), 4000)
+    return () => clearTimeout(timer)
+  }, [askedAt])
+  const click = () => {
+    if (askedAt === null) return setAskedAt(performance.now())
+    // 连点两下多半是手快，不算确认
+    if (performance.now() - askedAt > 500) onConfirm()
+  }
+  return (
+    <button type="button" className={askedAt === null ? 'quiet' : 'primary'} onClick={click}>
+      {askedAt === null ? label : ask}
+    </button>
   )
 }
 

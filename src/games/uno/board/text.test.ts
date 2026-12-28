@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { DECK, FLIP_DECK } from '../cards.ts'
 import type { Card, UnoVisibleEvent } from '../rules.ts'
-import { cardName, describe, othersInOrder, penaltyAmount, penaltyStatus, sortHand } from './text.ts'
+import { cardName, describe, othersInOrder, penaltyAmount, penaltyStatus, shortName, sortHand } from './text.ts'
 
 const find = (name: string): Card => DECK.find((card) => cardName(card) === name)!
 const nameOf = (seat: number) => ['甲', '乙', '丙'][seat]!
@@ -67,4 +67,11 @@ it('翻转牌组：每一面的牌名都不同，也能按颜色排', () => {
 it('万能抽色说的是摸到哪种颜色为止', () => {
   expect(penaltyAmount({ count: 1, until: 'teal' })).toBe('摸到青色为止')
   expect(penaltyAmount({ count: 2, until: 'teal' })).toBe('摸到 2 张青色为止')
+})
+
+it('句子里的昵称太长就截短，不会切坏表情', () => {
+  expect(shortName('小红')).toBe('小红')
+  expect(shortName('一二三四五六')).toBe('一二三四五六')
+  expect(shortName('一二三四五六七')).toBe('一二三四五…')
+  expect(shortName('🐼🐼🐼🐼🐼🐼🐼')).toBe('🐼🐼🐼🐼🐼…')
 })
