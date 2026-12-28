@@ -40,6 +40,8 @@ export interface GameMeta {
   tagline: string
   /** 玩法，决定用哪个运行器 */
   mode: 'turn'
+  /** 对局时怎么显示。landscape 是全屏横屏，竖着拿手机时整个画面转 90 度；不写就放在普通页面里 */
+  layout?: 'landscape'
   seats: { min: number; max: number }
   options: OptionField[]
   /** 第一个应当全是默认值 */
