@@ -83,7 +83,7 @@
 
 <p>
   <img src="../images/uno-house-rules.jpg" width="250" alt="开局前逐项调整规则，改过的项有标记">
-  <img src="../images/uno-together.jpg" width="400" alt="选中两张蓝 4，一起打出">
+  <img src="../images/uno-night.jpg" width="400" alt="被 +2 时，手里能叠的黄 +2 亮起来">
 </p>
 
 | 规则 | 可选（粗体是默认） |
@@ -224,7 +224,7 @@
 夜场、牌馆、白天三套，每个人自己选，存在浏览器里，只影响自己看到的样子。加一套皮肤：
 
 1. 在 `board/skins.ts` 的 `SKINS` 里加一项。
-2. 在 `board.css` 的“皮肤”一节，照着已有的写一组变量。
+2. 在 `board.css` 的“皮肤”一节，照着已有的写一组变量和图片。只会下载正在用的那一套。
 
 ### 美术
 
@@ -232,7 +232,7 @@
 
 | 文件 | 用在哪里 |
 |---|---|
-| `night-room.jpg`、`night-room-small.jpg` | 夜场的房间，小屏幕用小图 |
-| `night-felt.jpg` | 夜场的桌面，可以无缝拼接 |
-| `night-back.jpg` | 夜场的牌背，只用在牌堆；对手手里的小牌用代码画的简单图案 |
-| `avatar-*.jpg` | 头像，按座位分配。目前两张，没有图的座位显示昵称的第一个字 |
+| `<皮肤>-room.jpg`、`<皮肤>-room-small.jpg` | 房间背景，宽度不到 1100 像素时用小图 |
+| `<皮肤>-felt.jpg` | 桌面，可以无缝拼接 |
+| `<皮肤>-back.jpg` | 牌背。夜场的线条太细，对手手里的小牌改用代码画的图案 |
+| `avatar-*.jpg` | 头像，在 `board/avatars.ts` 里按座位分配，坐满 10 人也不重复 |

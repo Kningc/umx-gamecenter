@@ -12,8 +12,7 @@
 - **游戏：** UNO（2–10 人，官方规则，有欢乐、老村规、血战到底、翻转等 8 个预设，也能逐项调整）、猜拳
 
 <p>
-  <img src="docs/images/uno-night.jpg" width="400" alt="手机横屏的 UNO 牌桌，夜场皮肤：被 +4 时选择接受还是质疑">
-  <img src="docs/images/uno-ten.jpg" width="400" alt="10 人局，手里 17 张牌，正可以抓没喊 UNO 的人">
+  <img src="docs/images/uno-night.jpg" width="400" alt="手机横屏的 UNO 牌桌，10 人局，夜场皮肤">
   <img src="docs/images/uno-hall.jpg" width="400" alt="牌馆皮肤：绿毛毡和木桌边">
   <img src="docs/images/uno-day.jpg" width="400" alt="白天皮肤：浅色明亮">
 </p>

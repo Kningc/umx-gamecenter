@@ -54,14 +54,8 @@
   --rim-side: #090b16;
   --table-glow: 0 0 calc(34 * var(--u)) calc(6 * var(--u)) var(--now);
   --felt: radial-gradient(circle at 50% 45%, rgb(120 140 230 / 26%), rgb(0 0 0 / 12%) 75%), url("./art/night-felt.jpg");
-  --back: #2f3a78;
-  --back-ink: #9fb0ff;
+  --back-image: url("./art/night-back.jpg");
   background: #0c0f1d url("./art/night-room-small.jpg") center / cover;
-}
-@media (min-width: 1100px) {
-  .uno.is-night {
-    background-image: url("./art/night-room.jpg");
-  }
 }
 .uno.is-hall {
   --ink: #fff6e4;
@@ -72,10 +66,9 @@
   --rim: #6f4326;
   --rim-side: #3f2413;
   --table-glow: 0 calc(18 * var(--u)) calc(40 * var(--u)) rgb(0 0 0 / 45%);
-  --felt: radial-gradient(circle at 50% 45%, #2c8a63 0%, #1b6146 55%, #124434 100%);
-  --back: #8c2f2a;
-  --back-ink: #f3d58a;
-  background: radial-gradient(ellipse 75% 90% at 50% 42%, #5a3c29 0%, #2c1d15 70%);
+  --felt: radial-gradient(circle at 50% 45%, rgb(255 255 255 / 8%), rgb(0 20 10 / 45%) 80%), url("./art/hall-felt.jpg");
+  --back-image: url("./art/hall-back.jpg");
+  background: #2c1d15 url("./art/hall-room-small.jpg") center / cover;
 }
 .uno.is-day {
   --ink: #1f3440;
@@ -86,10 +79,21 @@
   --rim: #ffffff;
   --rim-side: #d98f3e;
   --table-glow: 0 calc(18 * var(--u)) calc(40 * var(--u)) rgb(60 90 110 / 40%);
-  --felt: radial-gradient(circle at 50% 45%, #ffe9b8 0%, #fbd98d 60%, #f2c566 100%);
-  --back: #e0633a;
-  --back-ink: #fff0cf;
-  background: radial-gradient(ellipse 80% 95% at 50% 40%, #e9f7fa 0%, #a9d8e6 80%);
+  --felt:
+    radial-gradient(circle at 50% 45%, rgb(255 255 255 / 15%), rgb(230 150 40 / 28%) 80%), url("./art/day-felt.jpg");
+  --back-image: url("./art/day-back.jpg");
+  background: #bfe3ee url("./art/day-room-small.jpg") center / cover;
+}
+@media (min-width: 1100px) {
+  .uno.is-night {
+    background-image: url("./art/night-room.jpg");
+  }
+  .uno.is-hall {
+    background-image: url("./art/hall-room.jpg");
+  }
+  .uno.is-day {
+    background-image: url("./art/day-room.jpg");
+  }
 }
 /* 翻到反面，桌子变紫 */
 .uno.is-dark-side {
@@ -311,21 +315,22 @@
 }
 .uno .uno-back {
   --uno-edge: #fffdf7;
-  background: var(--back);
-  color: var(--back-ink);
+  background: var(--back-image) center / cover;
 }
 .uno-back svg {
+  display: none;
   width: 100%;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.4;
 }
-/* 细线缩小后看不清，所以图片只用在大张的牌背上 */
-.uno.is-night .uno-back.is-large {
-  background: url("./art/night-back.jpg") center / cover;
+/* 夜场的牌背线条很细，缩小后看不清，小牌改画简单的图案 */
+.uno.is-night .uno-seat-cards .uno-back {
+  background: #2f3a78;
+  color: #9fb0ff;
 }
-.uno.is-night .uno-back.is-large svg {
-  display: none;
+.uno.is-night .uno-seat-cards .uno-back svg {
+  display: block;
 }
 
 /* ---- 桌子 ---- */
@@ -507,10 +512,6 @@ button.uno-draw-pile .uno-card {
   width: var(--size);
   height: var(--size);
   border-radius: 50%;
-  background: var(--seat-color, #637184);
-  color: #ffffff;
-  font-size: calc(var(--size) * 0.42);
-  font-weight: 700;
   line-height: 1;
   box-shadow:
     0 0 0 calc(2 * var(--u)) rgb(255 255 255 / 75%),
@@ -522,41 +523,11 @@ button.uno-draw-pile .uno-card {
 .is-crowded .uno-seat > * {
   top: calc(-19 * var(--u));
 }
-.uno-avatar.is-seat-0 {
-  --seat-color: #b45428;
-}
-.uno-avatar.is-seat-1 {
-  --seat-color: #2f7a72;
-}
-.uno-avatar.is-seat-2 {
-  --seat-color: #7a52b8;
-}
-.uno-avatar.is-seat-3 {
-  --seat-color: #b2426c;
-}
-.uno-avatar.is-seat-4 {
-  --seat-color: #3a6fb5;
-}
-.uno-avatar.is-seat-5 {
-  --seat-color: #8a6826;
-}
-.uno-avatar.is-seat-6 {
-  --seat-color: #4a7d3f;
-}
-.uno-avatar.is-seat-7 {
-  --seat-color: #a5433b;
-}
-.uno-avatar.is-seat-8 {
-  --seat-color: #55637a;
-}
-.uno-avatar.is-seat-9 {
-  --seat-color: #22707f;
-}
 .uno-avatar img {
   width: 100%;
   border-radius: 50%;
 }
-.uno-avatar.is-marked > :first-child {
+.uno-avatar.is-marked img {
   filter: grayscale(0.8) brightness(0.7);
 }
 .uno-avatar.is-active {
@@ -595,6 +566,7 @@ button.uno-draw-pile .uno-card {
   background: #fffdf7;
   color: #1d2124;
   font-size: max(11px, 13 * var(--u));
+  font-weight: 700;
   line-height: 1.5;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -620,7 +592,7 @@ button.uno-draw-pile .uno-card {
 /* 离线的人两样都有，错开放 */
 .uno-count + .uno-mark {
   bottom: auto;
-  top: -12%;
+  top: -22%;
 }
 .uno-name {
   display: flex;
@@ -689,12 +661,12 @@ button.uno-draw-pile .uno-card {
 /* 正好四行高，新消息从下面顶上来，旧的整行整行地消失 */
 .uno-log {
   position: absolute;
-  top: calc(max(58px, 60 * var(--u)));
-  left: calc(14 * var(--u));
+  top: max(58px, 60 * var(--u));
+  left: calc(8 * var(--u));
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  width: calc(50% - var(--table-width) / 2 + 6 * var(--u));
+  width: calc(50% - var(--table-width) / 2 + 12 * var(--u));
   height: calc(4 * 1.35 * var(--font-s));
   overflow: hidden;
   color: var(--ink);
@@ -707,8 +679,15 @@ button.uno-draw-pile .uno-card {
   left: max(62px, 66 * var(--u));
   width: calc(50% - 0.45 * var(--seat-radius) - 54 * var(--u) - max(62px, 66 * var(--u)));
 }
-.uno-log > :not(:last-child) {
-  opacity: 0.6;
+.uno .uno-log > * {
+  /* 背景可能很花，文字要有底色 */
+  width: fit-content;
+  padding: 0 calc(6 * var(--u));
+  border-radius: calc(6 * var(--u));
+  background: var(--panel);
+}
+.uno .uno-log > :not(:last-child) {
+  opacity: 0.7;
 }
 .uno-skins {
   position: absolute;

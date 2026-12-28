@@ -1,13 +1,9 @@
 import { type CSSProperties, useState } from 'react'
 import type { SeatInfo } from '../../../engine/types.ts'
 import type { CardBack } from '../rules.ts'
-import fox from './art/avatar-fox.jpg'
-import panda from './art/avatar-panda.jpg'
+import { AVATARS } from './avatars.ts'
 import { BackFace, CardFace } from './card.tsx'
 import type { Spot } from './layout.ts'
-
-/** 按座位分配。图还不够十张，没有的用昵称的第一个字 */
-const AVATARS = [fox, panda]
 
 export interface Turn {
   deadline: number
@@ -19,18 +15,16 @@ export interface Turn {
 /** 头像，外圈是剩余时间 */
 export function Avatar(props: {
   seat: number
-  nickname: string
   count: number | null
   /** 盖在头像下沿的状态，例如“离线” */
   mark?: string | null
   turn: Turn | null
 }) {
-  const { seat, nickname, count, mark, turn } = props
-  const image = AVATARS[seat]
+  const { seat, count, mark, turn } = props
   return (
-    <span className={`uno-avatar is-seat-${seat}${turn ? ' is-active' : ''}${mark ? ' is-marked' : ''}`}>
+    <span className={`uno-avatar${turn ? ' is-active' : ''}${mark ? ' is-marked' : ''}`}>
       {turn && <TurnRing key={turn.deadline} {...turn} />}
-      {image ? <img src={image} alt="" draggable={false} /> : <span aria-hidden="true">{Array.from(nickname)[0]}</span>}
+      <img src={AVATARS[seat]} alt="" draggable={false} />
       {count !== null && <span className={`uno-count${count === 1 ? ' is-last' : ''}`}>{count}</span>}
       {mark && <span className="uno-mark">{mark}</span>}
     </span>
@@ -74,7 +68,7 @@ export function OtherSeat(props: {
   const content = (
     <>
       <span className="uno-person">
-        <Avatar seat={seat} nickname={nickname} count={count} mark={mark} turn={turn} />
+        <Avatar seat={seat} count={count} mark={mark} turn={turn} />
         <span className="uno-name">
           <span>{nickname}</span>
           {score !== null && <span className="uno-score">{score} 分</span>}

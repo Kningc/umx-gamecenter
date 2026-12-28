@@ -68,7 +68,7 @@ function Motif({ color }: { color: Color }) {
   }
 }
 
-/** 牌背。图案由皮肤决定 */
+/** 牌背。图案由皮肤决定，svg 只在图片缩小后看不清时才显示，见 board.css */
 export function BackFace({ large = false }: { large?: boolean }) {
   return (
     <span className={`uno-card uno-back${large ? ' is-large' : ''}`} aria-hidden="true">

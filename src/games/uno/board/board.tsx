@@ -259,7 +259,6 @@ export default function UnoBoard({ view, events, seats, mySeat, pending, serverN
             )}
             <Avatar
               seat={mySeat}
-              nickname={seats[mySeat]?.nickname ?? '你'}
               count={view.handCounts[mySeat] ?? null}
               mark={playing ? null : goneText(view, mySeat, seats[mySeat]?.left ?? false)}
               turn={turnOf(mySeat)}
